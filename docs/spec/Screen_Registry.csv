@@ -1,0 +1,15 @@
+﻿Screen ID,Name,Primary route,Supporting surfaces,Status
+APP-01,Home,/app/home,Recommended/trending/recent/category pages; notifications; balance sheet; personalization; card menu,Consolidated; subroute audit pending
+APP-02,Content Details,/app/content/:contentId,About; segments; topics; branches; mode sheet; actions; source/history; save/share; journey builder,Consolidated; subroute audit pending
+APP-03,Player,/app/player,Mini player; /app/player/path; deferred; fork sheet; mode/settings/speed; voice overlay; save; AI; return; balance; error,Consolidated; subroute audit pending
+APP-04,Knowledge Summary,/app/summary/:sessionId,Expanded summary; path detail; source evidence; save/share/export,Consolidated; subroute audit pending
+APP-05,Explore,/app/explore,Topic/concept details; /app/explore/map; /app/explore/journeys/create; /app/journeys/:journeyId; source and duration sheets,Consolidated; subroute audit pending
+APP-06,Muftaraq AI,/app/ai,History; task setup; plan approval; source details; personal consent; save; quota,Consolidated; subroute audit pending
+APP-07,My Knowledge,/app/knowledge,/app/knowledge/deferred; /app/knowledge/map; item detail; collection; notes; evolution; export,Consolidated; subroute audit pending
+APP-08,Profile,/app/profile,/app/profile/subscription; plans; checkout; invoices; export/delete; logout,Consolidated; subroute audit pending
+ST-01,Overview,/studio/:workspaceId/overview,KPI detail; job center; review task center; notifications; capacity,Consolidated; subroute audit pending
+ST-02,Content Management,/studio/:workspaceId/content,/content/import; /content/:contentId; /content/:contentId/editor; /content/:contentId/branches; /content/:contentId/publish,Consolidated; subroute audit pending
+ST-03,Audience Analytics,/studio/:workspaceId/analytics,Content/segment/fork details; comparison; audience map; export/handoff,Consolidated; subroute audit pending
+ST-04,Content Opportunities,/studio/:workspaceId/opportunities,/opportunities/:opportunityId; /opportunities/planning; /opportunities/repurpose,Consolidated; subroute audit pending
+ST-05,Media Archive,/studio/:workspaceId/archive,/archive/collections; /archive/timeline; /archive/map; /archive/investment; asset detail; bulk import; compare,Consolidated; subroute audit pending
+ST-06,Settings & Governance,/studio/:workspaceId/settings,/settings/team; /settings/billing; /settings/governance; /settings/rights; invite; transfer; extra capacity; renew/delete,Consolidated; subroute audit pending

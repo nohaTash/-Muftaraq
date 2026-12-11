@@ -1,0 +1,178 @@
+# MUFTARAQ — Project Progress
+
+> Continuity file. Read this first in any new session, then `docs/spec/README_AI.md`.
+> Last updated: 2026-12-05 · Current phase: **02 Player — complete on real CC-licensed audio, awaiting review**
+
+## Phases (Master Specification ch.18)
+
+| # | Phase | Status |
+|---|---|---|
+| 01 | Foundation | ✅ Approved by user (initially), hub redesigned on request |
+| 02 | Player (SM-01, APP-01/02/03, global audio, mini player) | ✅ Done — runs on real CC BY-SA audio (see "Real audio" below) |
+| 03 | Branching (SM-02) | ⏳ Next |
+| 04 | Personal knowledge (SM-07, APP-04, APP-07) | Pending |
+| 05 | Journeys & AI (SM-04, SM-06, APP-05, APP-06) | Pending |
+| 06 | Studio content (ST-01, ST-02, SM-09, SM-12) | Pending |
+| 07 | Review & publish (SM-14) | Pending |
+| 08 | Analytics (ST-03, SM-10) | Pending |
+| 09 | Archive & opportunities (ST-04, ST-05) | Pending |
+| 10 | Governance & commercial (ST-06, APP-08 subscription) | Pending |
+| 11 | Integration QA | Pending |
+| 12 | Demo | Pending |
+
+Screen → phase mapping in `src/data/screens.ts` is **our proposal**; the spec only names module phases.
+
+## Phase 01 — what is done
+
+| Item | Spec reference | Status |
+|---|---|---|
+| React 19 + TS + Vite 8 + Tailwind 4 project | ch.18 | Real |
+| Design tokens (color light/dark, type scale, radius, spacing, motion, z-index, layout) | ch.15 | Real — `src/styles/tokens.css` |
+| Fonts IBM Plex Sans Arabic + Inter, bundled locally | ch.15 | Real |
+| Arabic/English, RTL/LTR, central translation keys, terminology | ch.11, ch.15 | Real — `src/locales/` |
+| Theme system/light/dark, no flash on load | ch.11, ch.15 | Real |
+| Preferences persisted in LocalStorage | ch.18 | Real |
+| Route registry for 14 primary screens + welcome + 404 | Screen_Registry.csv | Real |
+| App shell: header, 5 tabs (bottom bar <1024, rail ≥1024), repeat-tap scrolls top, safe areas | ch.11 | Real |
+| Studio shell: sidebar 248/72 collapsible, 64px top bar, breadcrumbs, workspace switcher, mobile drawer | ch.11 | Real |
+| Workspace switch keeps section | ch.11 | Real (unsaved-change guard: later, nothing editable yet) |
+| Shared components: Button/ButtonLink, IconButton, SegmentedControl, StateView, Loading, PageHeader, ScreenScaffold, Logo | ch.14 | Real |
+| UI states: not found, route error, unknown workspace, loading | ch.14 | Real (other 12 states arrive with their features) |
+| Original logo (wordmark + app mark) | ch.15, AUD-09 | Extracted from presentation PDF, unchanged |
+| Profile: language + theme settings, open Studio | APP-08 | Real (rest of APP-08 is Phase 10) |
+| Other 13 screens | — | Honest scaffold: title, purpose, phase, route, linked features. **No mock data.** |
+| Welcome page | /auth/welcome | Real entry; **sign-in/registration (UF-01) not built** and says so |
+
+Not built in Phase 01 (by design): audio, branching, IndexedDB/repositories, seed dataset, AI (mock provider), auth/onboarding, React Flow, Recharts.
+
+## Hub redesign + platform personalities (after Phase 01 review)
+
+User asked for three distinct surfaces with one identity:
+- **Shared hub** (`/auth/welcome`, `src/features/hub/`): large logo; the entry choice *is* a fork point (`ForkChooser`) — hovering/focusing a platform lights its branch; 4-step "How it works" from the presentation (real sequence → numbered); platforms overview built from the real nav config. Identity markers: App = brand rose, Studio = brand blue (decorative only).
+- **App** (`data-surface="app"`): immersive and comfortable — 16px base, rounder surfaces, covers, persistent mini player.
+- **Studio** (`data-surface="studio"`): compact workbench — 14px base, tabular numbers, crisp lines.
+
+## Phase 02 — Player (what is done)
+
+| Item | Spec | Status |
+|---|---|---|
+| One global audio instance outside React (`audioEngine.ts`) | SM-01, AT-01 | **Real** (HTML Audio API) |
+| Transport state separate from pause reason (`playerStore.ts`) | APP-03 | Real |
+| Play/pause, seek (range input), ±15 s, speeds .5–2 | APP-03 | Real |
+| ListeningInterval recording; seek/pause/buffering split intervals; seek never counted | SM-01, UF-03 | Real (IndexedDB) |
+| Interval union util for later summary | APP-04, AT-11 basis | Real (unit-tested); summary UI is Phase 04 |
+| Resume checkpoint every 5 s + on pause; resume restores session; "from start" = new session | APP-01/02/03 | Real |
+| Mini player restored (paused, no autoplay) after reload | ch.11 | Real |
+| Free daily allowance 30 min, wall-clock playing time only, stops at exhaustion, progress kept | ch.03, AT-21 basis | Real (plan itself simulated; always Free) |
+| App → Studio pauses personal playback, no auto-resume | ch.11 | Real |
+| Home: balance, continue listening (real progress only), programs + episodes, quick play | APP-01 | Real (seed data) |
+| Content Details: identity, type, duration, play/resume/replay, description, bounded segment playback, unavailable state | APP-02 | Real (seed data) |
+| Player page: cover, mode label (Free Listening), current segment, timeline with segment ticks, controls, speed, segment list, balance, state messages | APP-03 | Real |
+| IndexedDB repository layer (`services/db`, `services/repositories`) | ch.18 | Real |
+| Seed catalog: 3 programs, 6 episodes, 6 categories, EP-001 6 segments + `validateCatalog()` | ch.17 | Fictional data, validated |
+| Playable audio | AUD-08 | ~~Test signal~~ removed → real CC BY-SA episode `CC-WMEG-02` (see "Real audio") |
+| EP-001…006 (fictional) | — | No audio → shown as "audio not available yet", cannot play |
+
+Deliberately **not** in Phase 02 (later phases): forks/interactive mode/deferred (03), summary/save/library (04), search/journeys/AI/voice (05), consent gating of history (with onboarding), notifications, Plus plan.
+
+Phase 02 files: `src/types/{media,listening}.ts`, `src/data/seed/catalog.ts`, `src/services/db/database.ts`, `src/services/repositories/{catalog,listening}Repository.ts`, `src/features/player/*` (audioEngine, playerStore, listeningMath, MiniPlayer, PlayPauseButton, Timeline, PlayerBits), `src/features/content/*` (ContentCover, ContentCard, ContentRow, useProgress), `src/hooks/useLocalized.ts`, pages Home/ContentDetails/Player, `tests/unit/listening.test.ts`, `tests/e2e/player.spec.ts`. Added dev dep: `fake-indexeddb` (IndexedDB in unit tests).
+
+## Files created
+
+```
+index.html                 pre-paint theme/dir script, meta
+vite.config.ts             Vite + React + Tailwind + Vitest config, @ alias
+playwright.config.ts       E2E on installed Edge (msedge), 360px + 1280px
+docs/spec/                 copy of the approved handoff package + presentation PDF
+docs/PROJECT_PROGRESS.md   this file
+public/favicon.png         from the original app mark
+src/main.tsx               entry: fonts, CSS, RouterProvider
+src/styles/tokens.css      ALL design tokens (edit colors here)
+src/styles/index.css       Tailwind mapping of tokens, base styles, pressable/brand-path utilities
+src/locales/ar.ts, en.ts   ALL UI text (edit copy here), types.ts, index.ts
+src/stores/preferencesStore.ts   Zustand: locale, theme, sidebar (persisted)
+src/hooks/                 useT (translate), useApplyPreferences, useDismiss
+src/routes/                paths.ts (URL registry), navigation.ts (tabs/sections), router.tsx (route tree)
+src/data/screens.ts        screen registry (synced with CSV by a test)
+src/data/seed/workspaces.ts  fictional WS-001 / WS-002
+src/layouts/               RootLayout, app/AppShell+AppNav, studio/StudioShell+Sidebar+Drawer+WorkspaceSwitcher
+src/components/            ui/, brand/, feedback/, layout/, preferences/
+src/pages/                 app/ (8), studio/ (6), auth/Welcome, system/NotFound+RouteError
+tests/unit/                locales, screens↔CSV, preferences, routing (Vitest)
+tests/e2e/foundation.spec.ts  Playwright smoke
+```
+
+## Libraries
+
+Runtime: react 19.3, react-dom, react-router 8.5, zustand 5.1, motion 15 (the current name of Framer Motion), lucide-react 1.88, @fontsource/ibm-plex-sans-arabic, @fontsource-variable/inter.
+Dev: vite 8.4, @vitejs/plugin-react 6, typescript 7.0, tailwindcss 4.3 + @tailwindcss/vite, vitest 5.1, jsdom, @testing-library/react + jest-dom + user-event, @playwright/test 1.65.
+Deferred to their phase: React Flow (graphs), Recharts (analytics), idb/IndexedDB (repositories).
+
+## Skills used (Phase 01)
+
+| Skill | Use | Note |
+|---|---|---|
+| ui-ux-pro-max | priority checklist (a11y, touch 44px, contrast, nav ≤5 tabs) | **Partial**: only SKILL.md installed; `scripts/search.py` and `references/` missing, so no database search ran |
+| frontend-design | design plan, signature element, copy tone | SKILL.md only (sufficient) |
+| vercel-react-best-practices | lazy route splitting, narrow Zustand selectors, no inline components | Quick reference only; `rules/` + `AGENTS.md` missing |
+| vercel-composition-patterns | explicit variants, shared shells, children composition | Quick reference only; `rules/` missing |
+| emil-design-eng | motion tokens/curves, press scale 0.97, drawer curve, reduced motion | Complete |
+| web-design-guidelines | review pass; fixed 5 findings | Complete (references present) |
+
+## Design & code decisions
+
+1. **Project location**: `C:\Users\Hanoof\develop\muftaraq` — the session started inside a Unity `Assets` folder; a Node project there would be imported by Unity.
+2. **Colors**: spec ch.15 values used exactly. Accessible derived variants added (spec allows): light filled button/link `#3461D1` (white text 5.56:1; spec `#5285FF` gives 3.41:1), dark button `#5285FF` + dark text (5.69:1); `-ink` text variants for success/warning/error/AI. Measured ratios: ink 17.8/16.3, muted 8.9 (dark) / 5.3 (light).
+3. **Presentation vs spec colors differ**: the PDF uses a soft blue→lavender wash; the spec defines `#5285FF → #8961F5 → #D85DB1`. **Spec adopted**; raised to user.
+4. **Logo on dark**: the wordmark is dark grey; recolouring is not allowed, so dark mode shows the app mark instead. A light/white official wordmark is requested from the user.
+5. **Signature element**: the brand gradient appears only as the thin "path" line marking the active nav item, and the welcome fork-path drawing (solid = chosen, dashed = unexplored, matching the spec's graph convention). No gradient backgrounds.
+6. **Default language** follows spec ch.11 ("device-supported else Arabic"): an English Windows shows English first.
+7. **Scaffold pages** show real status instead of fake content (spec ch.16/19).
+8. Routes are lazy-loaded per page.
+
+## Open issues / blockers
+
+| ID | Issue | Impact |
+|---|---|---|
+| AUD-08 | Real licensed audio now: 1 episode (CC BY-SA 4.0). Still missing: transcript, topic segment titles, branch clips for forks | Needed before Phase 03 fork authoring |
+| AUD-06 | Daily reset timezone TBD | We use the device's local calendar date |
+| CONSENT | History consent (spec) not built yet; progress/intervals are stored locally regardless | Gate with onboarding/privacy consents |
+| ASSUME | Program → workspace ownership (Afaq→WS-001, others→WS-002) is our assumption | Confirm |
+| SKILLS | emil-design-eng references a missing `choreograph` skill | Minor |
+| AUD-09 | Logo only as raster from a PDF (JPEG-ish edges), no SVG, no light version | Visual quality; dark-mode wordmark |
+| ENV | Git not installed — no version control yet | Risk of losing work; recommend installing Git |
+| SKILLS | ui-ux-pro-max / vercel skills missing support files | Reduced guidance depth |
+| AUD-02/13 | Per-control copy and exact supporting layouts unavailable | Copy is ours, flagged as provisional |
+| — | Main JS bundle 461 kB (152 kB gzip), mostly motion + router | Review in Phase 11 |
+| — | Contrast measured for token pairs only; full WCAG audit not done | AT-24 partial |
+
+## Real audio (replaces the test signal — user decision 2026-12-05)
+
+- arab48.com episode requested by the user: site blocked on the user's network (TLS reset / HTTP 403 via ISP); found in its official RSS (Podbean) but marked "All rights reserved" → **not used**. User chose an openly licensed Arabic podcast instead.
+- Internet Archive rejected as a source: licences are self-declared and visibly wrong on many items.
+- Chosen: **Egypt Wikimedians User Group podcast, episode 2 (with Seif El-Din)**, Wikimedia Commons, **CC BY-SA 4.0** (own work of the uploader), Arabic, 24:54.
+- Processing: 240p derivative downloaded; audio track extracted to `public/audio/cc/wikimedia-egypt-podcast-ep02.mp3` (mono, 44.1 kHz, 64 kb/s, 11.96 MB) with PyAV in an isolated scratch venv. Attribution: `public/audio/cc/ATTRIBUTION.md` + in-app **Source Reference** panel (author, licence link, changes, source link).
+- Seed: new real program `PRG-WMEG` + content `CC-WMEG-02` (`origin: 'real'`); 5 neutral timed parts (titles pending listening review — we don't invent what is said). Spec fictional records (EP-001…006) kept with **no audio**. Test signal file deleted; `validateCatalog` now also rejects audio without complete attribution and fictional content with audio.
+- Rejected candidates: Whose Voices? ep.12 (CC BY-SA but in English); Arabic Spoken Wikipedia files (CC BY-SA, but 1–2 min article readings, not a podcast).
+- Tests after the switch: Vitest 42/42, Playwright 9/9 (real MP3 playback, seek, resume, allowance).
+
+## Test results — Phase 02 (2026-12-05)
+
+- `tsc -b`: 0 errors · `npm run build`: success (main JS 487 kB / 160 kB gzip)
+- Vitest: **40/40 passed** (+ seed validation, interval union, allowance, clock/segments, IndexedDB repository incl. concurrent usage updates)
+- Playwright on Edge: **9/9 passed**, incl. real playback: position advances, continues across tab navigation (AT-01), mini player, +15 s jump not recorded as heard, usage ≈ wall-clock not media jump, resume after reload, mini player restored after reload, 2× speed, Studio pauses playback, allowance exhaustion stops playback (AT-21 basis)
+- Visual check (screenshots 1280 light/dark, 375 dark): hub, home, details, player; fixed: speed labels flipping in RTL, sparse desktop home
+- Spec ATs formally still NOT RUN as full acceptance tests (AT-01/AT-21 partially covered above)
+
+## Test results — Phase 01 (2026-12-05)
+
+- `tsc -b`: 0 errors
+- `npm run build`: success
+- Vitest: **30/30 passed** (locale parity + terminology, screen registry ↔ CSV, preferences persistence, 14 routes render, 404, unknown workspace, tab navigation, language → RTL/LTR, dark theme, workspace switch keeps section)
+- Playwright (Edge, 360px + 1280px): **6/6 passed** (welcome → App → tabs in RTL without horizontal scroll, preferences survive reload, Studio reaches all sections incl. mobile drawer)
+- Manual browser check: welcome (en/ar), App mobile RTL, Studio desktop dark, collapsed sidebar, mobile drawer.
+- Spec acceptance tests AT-01…AT-25: **NOT RUN** (their features don't exist yet); AT-24 (RTL/LTR + themes) partially covered.
+
+## Next step
+
+Before Phase 03: listen to CC-WMEG-02 (or get a transcript) to name its parts and choose fork points; decide branch sources (e.g. episode 1 of the same CC BY-SA podcast). Then Phase 03 — Branching (SM-02): authored fork points/options/defaults/return anchors (spec EP-001 plan had forks at 2, 6, 10 min), interactive mode with decision panel + timer (default 15 s), deterministic resolution, Branch & Return / Divergent, deferred exploration, mode switching (UF-04/05/06, AT-02…07, AT-17). Needs: authorized audio including branch clips (AUD-08), or explicit approval to continue on test signals.

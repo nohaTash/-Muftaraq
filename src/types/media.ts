@@ -1,0 +1,82 @@
+/** Text in both languages — used for seed/content data (UI copy lives in src/locales). */
+export interface Bilingual {
+  ar: string
+  en: string
+}
+
+/** Spec APP-02: eight content types. */
+export type ContentType =
+  | 'traditional'
+  | 'interactive'
+  | 'clip'
+  | 'journey'
+  | 'branching-story'
+  | 'archive'
+  | 'repurposed'
+  | 'text'
+
+export interface Category {
+  id: string
+  title: Bilingual
+}
+
+export interface Program {
+  id: string
+  /** Owning workspace (spec ch.10: workspace ownership). */
+  workspaceId: string
+  title: Bilingual
+  categoryIds: string[]
+  /** Decorative cover tone, one of the brand colours. */
+  tone: 'blue' | 'violet' | 'rose'
+  origin: 'fictional' | 'real'
+}
+
+/**
+ * Rights record for third-party media (spec SM-16: rights per action, source shown).
+ * Creative Commons BY/BY-SA require: title, author, source, licence link, and changes made.
+ */
+export interface MediaLicense {
+  name: string
+  url: string
+  author: Bilingual
+  sourceTitle: string
+  sourceUrl: string
+  /** What we changed (BY-SA: "indicate if changes were made"). */
+  changes: Bilingual
+}
+
+/** MediaAsset (simplified). Every playable asset carries its licence. */
+export interface MediaAsset {
+  id: string
+  url: string
+  kind: 'licensed'
+  durationMs: number
+  license: MediaLicense
+}
+
+export interface ContentSegment {
+  id: string
+  contentId: string
+  index: number
+  startMs: number
+  endMs: number
+  title: Bilingual
+}
+
+export interface Content {
+  id: string
+  /** ContentVersion this record describes (versions are immutable once published). */
+  versionId: string
+  programId: string
+  type: ContentType
+  title: Bilingual
+  description: Bilingual
+  /** null = no authorized audio yet → cannot play. */
+  audio: MediaAsset | null
+  segments: ContentSegment[]
+  /**
+   * 'fictional' = demo record from spec ch.17 (no audio).
+   * 'real' = genuine third-party recording used under its licence — never presented as ours.
+   */
+  origin: 'fictional' | 'real'
+}

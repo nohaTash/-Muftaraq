@@ -1,0 +1,25 @@
+﻿Feature ID,Feature,Screens,Flows,Modules,Candidate acceptance test,Original FR mapping,Test status
+F01,Knowledge search,APP-05,UF-07,SM-03,AT-09,TBD — original register unavailable,NOT RUN
+F02,Free listening,APP-03,UF-03,SM-01,AT-02,TBD — original register unavailable,NOT RUN
+F03,Interactive listening,APP-03,UF-04,SM-02,AT-03,TBD — original register unavailable,NOT RUN
+F04,Knowledge discovery,APP-02;APP-05,UF-07,SM-03,AT-09,TBD — original register unavailable,NOT RUN
+F05,Deferred exploration,APP-03;APP-07,UF-06,SM-02;SM-07,AT-07,TBD — original register unavailable,NOT RUN
+F06,Voice interaction,APP-03;APP-06,UF-09,SM-04,TBD,TBD — original register unavailable,NOT RUN
+F07,Personal journeys,APP-05;APP-06;APP-07,UF-08,SM-06,AT-10,TBD — original register unavailable,NOT RUN
+F08,Branching stories,APP-03;ST-02,UF-16,SM-02,AT-03,TBD — original register unavailable,NOT RUN
+F09,Knowledge assistant,APP-06,UF-09,SM-04,TBD,TBD — original register unavailable,NOT RUN
+F10,Knowledge agent,APP-06,UF-10,SM-04,TBD,TBD — original register unavailable,NOT RUN
+F11,Knowledge linking,APP-05;ST-02,UF-07;UF-15,SM-05,AT-12,TBD — original register unavailable,NOT RUN
+F12,Personal summary,APP-04,UF-03;UF-04,SM-07,AT-11,TBD — original register unavailable,NOT RUN
+F13,Personal library,APP-07,UF-11,SM-07,AT-08,TBD — original register unavailable,NOT RUN
+F14,Save ideas and quotes,APP-03;APP-07,UF-11,SM-07,AT-08,TBD — original register unavailable,NOT RUN
+F15,Knowledge retrieval,APP-05;APP-06;APP-07,UF-07;UF-11,SM-03;SM-07,AT-09,TBD — original register unavailable,NOT RUN
+F16,Personal graph,APP-07,UF-12,SM-05,AT-12,TBD — original register unavailable,NOT RUN
+F17,Episode ideas,ST-04,UF-19,SM-11,TBD,TBD — original register unavailable,NOT RUN
+F18,Knowledge gaps,ST-04,UF-19,SM-11,TBD,TBD — original register unavailable,NOT RUN
+F19,Engagement analytics,ST-03,UF-18,SM-10,AT-18,TBD — original register unavailable,NOT RUN
+F20,Repurposing,ST-02;ST-04;ST-05,UF-20,SM-12,AT-19,TBD — original register unavailable,NOT RUN
+F21,Audience interests,ST-03,UF-18,SM-10,AT-18,TBD — original register unavailable,NOT RUN
+F22,Archive revival,ST-05,UF-22;UF-23,SM-13,TBD,TBD — original register unavailable,NOT RUN
+F23,Smart indexing,ST-02;ST-05,UF-14;UF-15,SM-09,AT-12,TBD — original register unavailable,NOT RUN
+F24,Archive reinvestment,ST-04;ST-05,UF-24,SM-13;SM-11,AT-19,TBD — original register unavailable,NOT RUN

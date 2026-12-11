@@ -1,0 +1,198 @@
+@import 'tailwindcss';
+@import './tokens.css';
+
+/* Theme switching is driven by <html data-theme="dark|light"> (set by preferencesStore). */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+/*
+ * Maps the CSS tokens to Tailwind utility names.
+ * `inline` makes utilities read the live CSS variable, so light/dark swap instantly.
+ */
+@theme inline {
+  --color-canvas: var(--mf-canvas);
+  --color-surface: var(--mf-surface);
+  --color-elevated: var(--mf-elevated);
+  --color-line: var(--mf-line);
+  --color-line-strong: var(--mf-line-strong);
+  --color-ink: var(--mf-ink);
+  --color-ink-muted: var(--mf-ink-muted);
+
+  --color-brand-blue: var(--mf-brand-blue);
+  --color-brand-violet: var(--mf-brand-violet);
+  --color-brand-rose: var(--mf-brand-rose);
+
+  --color-accent: var(--mf-accent);
+  --color-accent-ink: var(--mf-accent-ink);
+  --color-on-accent: var(--mf-on-accent);
+  --color-accent-soft: var(--mf-accent-soft);
+
+  --color-success: var(--mf-success);
+  --color-success-ink: var(--mf-success-ink);
+  --color-warning: var(--mf-warning);
+  --color-warning-ink: var(--mf-warning-ink);
+  --color-error: var(--mf-error);
+  --color-error-ink: var(--mf-error-ink);
+  --color-info: var(--mf-info);
+  --color-info-ink: var(--mf-info-ink);
+  --color-ai: var(--mf-ai);
+  --color-ai-ink: var(--mf-ai-ink);
+  --color-ai-soft: var(--mf-ai-soft);
+  --color-scrim: var(--mf-scrim);
+  --color-focus: var(--mf-focus);
+
+  --shadow-sm: var(--mf-shadow-sm);
+  --shadow-md: var(--mf-shadow-md);
+  --shadow-lg: var(--mf-shadow-lg);
+
+  --ease-out: var(--mf-ease-out);
+  --ease-in-out: var(--mf-ease-in-out);
+  --ease-drawer: var(--mf-ease-drawer);
+}
+
+@theme {
+  /* Typefaces (spec): Arabic = IBM Plex Sans Arabic, English = Inter */
+  --font-sans: 'Inter Variable', 'IBM Plex Sans Arabic', system-ui, sans-serif;
+  --font-arabic: 'IBM Plex Sans Arabic', 'Inter Variable', system-ui, sans-serif;
+
+  /* Type scale (spec ch.15): size / line-height / weight */
+  --text-display: 2.5rem;
+  --text-display--line-height: 1.2;
+  --text-display--font-weight: 700;
+  --text-h1: 2rem;
+  --text-h1--line-height: 1.25;
+  --text-h1--font-weight: 700;
+  --text-h2: 1.5rem;
+  --text-h2--line-height: 1.33;
+  --text-h2--font-weight: 600;
+  --text-h3: 1.25rem;
+  --text-h3--line-height: 1.4;
+  --text-h3--font-weight: 600;
+  --text-h4: 1.125rem;
+  --text-h4--line-height: 1.45;
+  --text-h4--font-weight: 600;
+  --text-body-lg: 1rem;
+  --text-body-lg--line-height: 1.6;
+  --text-body: 0.875rem;
+  --text-body--line-height: 1.6;
+  --text-small: 0.8125rem;
+  --text-small--line-height: 1.5;
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1.45;
+
+  /* Radius (spec 4/8/12/16/24/full) */
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+
+  /* Breakpoints (spec 360 / 600 / 768 / 1024 / 1440) */
+  --breakpoint-sm: 600px;
+  --breakpoint-md: 768px;
+  --breakpoint-lg: 1024px;
+  --breakpoint-xl: 1440px;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+  }
+  html:lang(ar) {
+    font-family: var(--font-arabic);
+  }
+  body {
+    background-color: var(--mf-canvas);
+    color: var(--mf-ink);
+    font-size: var(--text-body-lg);
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  /* Arabic letters must never be tracked apart. */
+  :lang(ar) * {
+    letter-spacing: 0 !important;
+  }
+  :focus-visible {
+    outline: 2px solid var(--mf-focus);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  ::selection {
+    background: color-mix(in oklab, var(--mf-brand-violet) 35%, transparent);
+  }
+}
+
+/* Reduced motion: keep fades that aid comprehension, remove movement. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-property: opacity, color, background-color, border-color !important;
+  }
+}
+
+/* Timeline: the native range input sits invisibly on top of our drawn track;
+   only its thumb is visible. */
+.timeline-input {
+  appearance: none;
+  background: transparent;
+  margin: 0;
+}
+.timeline-input::-webkit-slider-runnable-track {
+  background: transparent;
+  height: 100%;
+}
+.timeline-input::-moz-range-track {
+  background: transparent;
+}
+.timeline-input::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 4px;
+  border-radius: 9999px;
+  background: var(--mf-ink);
+  box-shadow: 0 0 0 4px color-mix(in oklab, var(--mf-canvas) 70%, transparent);
+  transition: transform 160ms var(--mf-ease-out);
+}
+.timeline-input::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--mf-ink);
+}
+.timeline-input:active::-webkit-slider-thumb {
+  transform: scale(1.2);
+}
+.timeline-input:focus-visible {
+  outline: none;
+}
+.timeline-input:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid var(--mf-focus);
+  outline-offset: 2px;
+}
+
+/* Shared press feedback for every pressable control (emil-design-eng). */
+@utility pressable {
+  transition-property: transform, background-color, color, border-color, box-shadow;
+  transition-duration: 160ms;
+  transition-timing-function: var(--mf-ease-out);
+  &:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+}
+
+/* The brand "path" line: the one place the brand gradient appears in chrome. */
+@utility brand-path {
+  background-image: linear-gradient(90deg, var(--mf-brand-blue), var(--mf-brand-violet), var(--mf-brand-rose));
+  &:where([dir='rtl'] *) {
+    background-image: linear-gradient(270deg, var(--mf-brand-blue), var(--mf-brand-violet), var(--mf-brand-rose));
+  }
+}

@@ -1,0 +1,52 @@
+import { Link } from 'react-router'
+import { useLocalized } from '@/hooks/useLocalized'
+import { useT } from '@/hooks/useT'
+import { ContentCover } from '@/features/content/ContentCover'
+import { catalogRepository } from '@/services/repositories/catalogRepository'
+import { paths } from '@/routes/paths'
+import { PlayPauseButton } from './PlayPauseButton'
+import { useCurrentContent } from './PlayerBits'
+import { usePlayer } from './playerStore'
+
+/** Progress line on the mini player's top edge (own component → only it re-renders 4×/s). */
+function MiniProgress() {
+  const positionMs = usePlayer((s) => s.positionMs)
+  const durationMs = usePlayer((s) => s.durationMs)
+  return (
+    <div className="absolute inset-x-3 top-0 h-0.5 overflow-hidden rounded-full bg-line" aria-hidden="true">
+      <div className="brand-path h-full" style={{ width: `${durationMs ? (positionMs / durationMs) * 100 : 0}%` }} />
+    </div>
+  )
+}
+
+/**
+ * Global mini player (spec ch.11). Rendered by AppShell above the tab bar while
+ * something is loaded. "Absent" state = render nothing.
+ */
+export function MiniPlayer() {
+  const t = useT()
+  const pick = useLocalized()
+  const content = useCurrentContent()
+  if (!content) return null
+  const program = catalogRepository.getProgram(content.programId)
+
+  return (
+    <div className="relative mx-2 mb-2 flex items-center gap-3 rounded-lg border border-line bg-surface/95 p-2 pe-2.5 shadow-lg backdrop-blur-md lg:mx-auto lg:max-w-3xl">
+      <MiniProgress />
+      <Link
+        to={paths.app.player}
+        aria-label={`${t('player.open')}: ${pick(content.title)}`}
+        className="flex min-w-0 flex-1 items-center gap-3 rounded-md"
+      >
+        <ContentCover tone={program?.tone ?? 'blue'} seed={Number(content.id.slice(-1))} className="size-11 shrink-0 rounded-sm" />
+        <span className="min-w-0">
+          <span className="block truncate text-body font-medium text-ink">{pick(content.title)}</span>
+          <span className="block truncate text-caption text-ink-muted">
+            {program ? pick(program.title) : null} · {t('player.mode.free')}
+          </span>
+        </span>
+      </Link>
+      <PlayPauseButton size="md" />
+    </div>
+  )
+}

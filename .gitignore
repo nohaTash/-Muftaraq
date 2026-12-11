@@ -1,0 +1,13 @@
+node_modules
+dist
+*.local
+.vite
+coverage
+test-results
+playwright-report
+
+.env
+.env.*
+!.env.example
+.claude/
+*.log

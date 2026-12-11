@@ -1,0 +1,114 @@
+import { ExternalLink, FileAudio } from 'lucide-react'
+import { formatMinutes, useLocalized } from '@/hooks/useLocalized'
+import type { MediaLicense } from '@/types/media'
+import { useT } from '@/hooks/useT'
+import type { TranslationKey } from '@/locales/types'
+import { catalogRepository } from '@/services/repositories/catalogRepository'
+import { usePreferences } from '@/stores/preferencesStore'
+import { cn } from '@/utils/cn'
+import { FREE_DAILY_ALLOWANCE_MS, remainingAllowanceMs } from './listeningMath'
+import { usePlayer } from './playerStore'
+
+/** The content currently loaded in the global player, or undefined. */
+export function useCurrentContent() {
+  const contentId = usePlayer((s) => s.contentId)
+  return catalogRepository.getContent(contentId ?? undefined)
+}
+
+/** One message for the states that need explaining (spec: distinct messages + recovery). */
+export function PlayerStatusNote({ className }: { className?: string }) {
+  const t = useT()
+  const transport = usePlayer((s) => s.transport)
+  const reason = usePlayer((s) => s.pauseReason)
+
+  let key: TranslationKey | null = null
+  let tone: 'neutral' | 'warning' | 'error' = 'neutral'
+  if (transport === 'error') [key, tone] = ['player.state.error', 'error']
+  else if (transport === 'ended') key = 'player.state.ended'
+  else if (transport === 'buffering') key = 'player.state.buffering'
+  else if (reason === 'quota') [key, tone] = ['player.state.quota', 'warning']
+  else if (reason === 'context-switch' && transport === 'paused') key = 'player.state.contextSwitch'
+  else if (reason === 'segment-end' && transport === 'paused') key = 'player.state.segmentEnd'
+  if (!key) return null
+
+  return (
+    <p
+      role={tone === 'error' ? 'alert' : 'status'}
+      className={cn(
+        'rounded-sm px-3 py-2 text-small',
+        tone === 'error' && 'bg-error/10 text-error-ink',
+        tone === 'warning' && 'bg-warning/12 text-warning-ink',
+        tone === 'neutral' && 'bg-elevated text-ink-muted',
+        className,
+      )}
+    >
+      {t(key)}
+    </p>
+  )
+}
+
+/** Remaining free listening today, as a thin meter. */
+export function BalanceMeter({ className }: { className?: string }) {
+  const t = useT()
+  const locale = usePreferences((s) => s.locale)
+  const used = usePlayer((s) => s.usedTodayMs)
+  const left = remainingAllowanceMs(used)
+  const pct = (left / FREE_DAILY_ALLOWANCE_MS) * 100
+  return (
+    <div className={className}>
+      <div className="flex items-baseline justify-between gap-3 text-small">
+        <span className="text-ink-muted">{t('player.balance')}</span>
+        <span className="font-medium text-ink tabular-nums">{formatMinutes(left, locale)}</span>
+      </div>
+      <div
+        className="mt-1.5 h-1 overflow-hidden rounded-full bg-elevated"
+        role="meter"
+        aria-label={t('player.balance')}
+        aria-valuemin={0}
+        aria-valuemax={FREE_DAILY_ALLOWANCE_MS / 60_000}
+        aria-valuenow={Math.ceil(left / 60_000)}
+      >
+        <div className={cn('h-full rounded-full', pct < 15 ? 'bg-warning' : 'bg-success')} style={{ width: `${pct}%` }} />
+      </div>
+      <p className="mt-1 text-caption text-ink-muted">{t('player.balance.plan')}</p>
+    </div>
+  )
+}
+
+/**
+ * Source Reference (مرجع المصدر) for licensed audio. Creative Commons attribution:
+ * title, author, source link, licence link, and the changes we made.
+ */
+export function SourceAttribution({ license, className }: { license: MediaLicense; className?: string }) {
+  const t = useT()
+  const pick = useLocalized()
+  return (
+    <section aria-labelledby="source-title" className={cn('rounded-md border border-line bg-surface p-4', className)}>
+      <h2 id="source-title" className="flex items-center gap-2 text-small font-semibold text-ink">
+        <FileAudio className="size-4 text-ink-muted" aria-hidden="true" />
+        {t('source.title')}
+      </h2>
+      <dl className="mt-3 grid gap-x-4 gap-y-2 text-small sm:grid-cols-[auto_1fr]">
+        <dt className="text-ink-muted">{t('source.author')}</dt>
+        <dd className="text-ink">{pick(license.author)}</dd>
+        <dt className="text-ink-muted">{t('source.license')}</dt>
+        <dd>
+          <a href={license.url} target="_blank" rel="noreferrer license" className="text-accent-ink underline underline-offset-2">
+            {license.name}
+          </a>
+        </dd>
+        <dt className="text-ink-muted">{t('source.changes')}</dt>
+        <dd className="text-ink">{pick(license.changes)}</dd>
+      </dl>
+      <a
+        href={license.sourceUrl}
+        target="_blank"
+        rel="noreferrer"
+        className="mt-3 inline-flex items-center gap-1.5 text-small text-accent-ink underline underline-offset-2"
+      >
+        {t('source.open')}
+        <ExternalLink className="size-3.5" aria-hidden="true" />
+      </a>
+    </section>
+  )
+}

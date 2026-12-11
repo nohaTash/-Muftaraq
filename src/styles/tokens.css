@@ -1,0 +1,112 @@
+/*
+ * MUFTARAQ design tokens — single source of truth for colors, type, spacing,
+ * radius, shadows, motion and z-index. Source: docs/spec Master Specification ch.15.
+ *
+ * HOW TO EDIT: change a value here and every component updates.
+ * Components never use raw hex — they use the Tailwind names mapped in index.css
+ * (e.g. `bg-surface`, `text-ink-muted`, `border-line`).
+ *
+ * "-ink" variants are accessible text versions of the spec's semantic colors
+ * (spec: "Derive accessible variants"). Ratios measured in docs/PROJECT_PROGRESS.md.
+ */
+
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+
+  /* Surfaces (spec light palette) */
+  --mf-canvas: #f7f8fc;
+  --mf-surface: #ffffff;
+  --mf-elevated: #eef0f7;
+  --mf-line: #dce0ea;
+  --mf-line-strong: #7a8398; /* input/control borders: >= 3:1 on canvas */
+  --mf-ink: #171a25;
+  --mf-ink-muted: #5f687a;
+
+  /* Brand */
+  --mf-brand-blue: #5285ff;
+  --mf-brand-violet: #8961f5;
+  --mf-brand-rose: #d85db1;
+
+  /* Primary action: spec info blue #5285FF fails 4.5:1 with white text (3.41),
+     so light mode uses a deeper derived blue for filled buttons and links. */
+  --mf-accent: #3461d1;
+  --mf-accent-ink: #3461d1;
+  --mf-on-accent: #ffffff;
+  --mf-accent-soft: #e4ebff;
+
+  /* Semantic (spec values for fills/icons, "-ink" for text) */
+  --mf-success: #22a875;
+  --mf-success-ink: #1a7f59;
+  --mf-warning: #e5a43b;
+  --mf-warning-ink: #9a6512;
+  --mf-error: #e05260;
+  --mf-error-ink: #c23b4a;
+  --mf-info: #5285ff;
+  --mf-info-ink: #3461d1;
+  --mf-ai: #8961f5;
+  --mf-ai-ink: #6b45d9;
+  --mf-ai-soft: #efe9ff;
+
+  --mf-focus: #3461d1;
+  --mf-scrim: rgb(23 26 37 / 0.45);
+  --mf-shadow-sm: 0 1px 2px rgb(23 26 37 / 0.06);
+  --mf-shadow-md: 0 4px 16px -4px rgb(23 26 37 / 0.12), 0 1px 3px rgb(23 26 37 / 0.06);
+  --mf-shadow-lg: 0 20px 48px -12px rgb(23 26 37 / 0.22);
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --mf-canvas: #0b0d14;
+  --mf-surface: #131722;
+  --mf-elevated: #1c2130;
+  --mf-line: #303749;
+  --mf-line-strong: #646e86;
+  --mf-ink: #f4f5fa;
+  --mf-ink-muted: #a8b0c2;
+
+  /* Dark mode keeps the spec blue as the button fill and pairs it with dark text (5.69:1). */
+  --mf-accent: #5285ff;
+  --mf-accent-ink: #7aa1ff;
+  --mf-on-accent: #0b0d14;
+  --mf-accent-soft: #1a2442;
+
+  --mf-success-ink: #34c88e;
+  --mf-warning-ink: #e5a43b;
+  --mf-error-ink: #f07a86;
+  --mf-info-ink: #7aa1ff;
+  --mf-ai-ink: #a68af8;
+  --mf-ai-soft: #221c3a;
+
+  --mf-focus: #7aa1ff;
+  --mf-scrim: rgb(0 0 0 / 0.6);
+  --mf-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+  --mf-shadow-md: 0 6px 20px -6px rgb(0 0 0 / 0.55);
+  --mf-shadow-lg: 0 24px 56px -12px rgb(0 0 0 / 0.7);
+}
+
+:root {
+  /* Motion (spec: 120/200/300/400ms) + strong custom curves */
+  --mf-dur-1: 120ms;
+  --mf-dur-2: 200ms;
+  --mf-dur-3: 300ms;
+  --mf-dur-4: 400ms;
+  --mf-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --mf-ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --mf-ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
+  /* Layout (spec ch.15) */
+  --mf-studio-sidebar: 248px;
+  --mf-studio-sidebar-collapsed: 72px;
+  --mf-studio-topbar: 64px;
+  --mf-app-tabbar: 64px;
+  --mf-touch: 44px;
+
+  /* z-index scale */
+  --mf-z-sticky: 10;
+  --mf-z-nav: 20;
+  --mf-z-overlay: 40;
+  --mf-z-sheet: 50;
+  --mf-z-toast: 60;
+}
