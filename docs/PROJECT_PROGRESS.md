@@ -1,7 +1,7 @@
 # MUFTARAQ — Project Progress
 
 > Continuity file. Read this first in any new session, then `docs/spec/README_AI.md`.
-> Last updated 2026-12-14 · APP-03 and the Phase 03 local engine are implemented. The real licensed recording remains available in Free Listening.
+> Last updated 2026-12-14 · APP-03 and SM-02 run with a real-audio editorial preview. The published recording remains available in Free Listening.
 
 ## Phases (Master Specification ch.18)
 
@@ -9,7 +9,7 @@
 |---|---|---|
 | 01 | Foundation | ✅ Approved by user (initially), hub redesigned on request |
 | 02 | Player (SM-01, APP-01/02/03, global audio, mini player) | ✅ Done — runs on real CC BY-SA audio (see "Real audio" below) |
-| 03 | Branching (SM-02) | Engine implemented and verified with isolated synthetic audio. Authorized authored content pending under AUD-08. |
+| 03 | Branching (SM-02) | Engine implemented. CC BY-SA real-audio draft in local review. Editorial approval and catalog publication pending under AUD-08. |
 | 04 | Personal knowledge (SM-07, APP-04, APP-07) | Pending |
 | 05 | Journeys & AI (SM-04, SM-06, APP-05, APP-06) | Pending |
 | 06 | Studio content (ST-01, ST-02, SM-09, SM-12) | Pending |
@@ -21,6 +21,12 @@
 | 12 | Demo | Pending |
 
 Screen → phase mapping in `src/data/screens.ts` is **our proposal**; the spec only names module phases.
+
+## Real recording editorial review (2026-12-14)
+
+The complete `CC-WMEG-02` MP3 was transcribed locally into 254 automatic cues with word timings. The draft has nine semantic chapters, 12 version-linked knowledge candidates and two decision points with two Branch & Return options each. Every range references the same licensed recording. The draft is on the isolated review origin at port 5174. The published `CC-WMEG-02-v1` uses its five existing chapters and Free Listening. [Review, source, raw outputs and approval checklist](REAL_AUDIO_REVIEW.md)
+
+Verification passed 68 unit tests and 58 Edge browser tests. Ten browser cases exercise the real-audio draft at 360px and 1280px. TypeScript and Vite builds passed, and the production build excluded the draft even when invoked with the review mode name.
 
 ## Editorial Player APP-03 and Branching SM-02 (2026-12-14)
 
@@ -197,7 +203,7 @@ Deferred to their phase: React Flow (graphs), Recharts (analytics), idb/IndexedD
 
 | ID | Issue | Impact |
 |---|---|---|
-| AUD-08 | One real licensed episode (CC BY-SA 4.0). Verified transcript or editorial listening review, authorized clips and authored graph still pending. | Required before activating Interactive Listening for real content |
+| AUD-08 | One licensed episode with full automatic transcription, candidate knowledge, nine proposed chapters and two review forks. The draft uses original CC BY-SA ranges. | Human listening review, version-specific editorial approval and publication pending |
 | AUD-06 | Daily reset timezone TBD | We use the device's local calendar date |
 | CONSENT | History consent (spec) not built yet; progress/intervals are stored locally regardless | Gate with onboarding/privacy consents |
 | ASSUME | Program → workspace ownership (Afaq→WS-001, others→WS-002) is our assumption | Confirm |
@@ -237,4 +243,4 @@ Deferred to their phase: React Flow (graphs), Recharts (analytics), idb/IndexedD
 
 ## Next step
 
-For real-content activation, review the recording or a verified transcript, confirm sources and permissions for each branch clip, then author the versioned decision prompts, defaults, clip ranges and safe endpoints. The local engine can be exercised independently using the isolated tests. Phase 04 Personal Knowledge remains a separate implementation phase.
+For real-content activation, review the timed audio ranges and transcript against the approval checklist. The review version, licensed range attribution and authored routes are available for that review. Phase 04 Personal Knowledge remains a separate implementation phase.
