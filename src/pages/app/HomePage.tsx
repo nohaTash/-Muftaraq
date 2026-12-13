@@ -1,7 +1,7 @@
 import { PageHeader } from '@/components/layout/PageHeader'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { Play } from 'lucide-react'
+import { Play, Search, X } from 'lucide-react'
 import { ContentCover } from '@/features/content/ContentCover'
 import { audioEngine } from '@/features/player/audioEngine'
 import { paths } from '@/routes/paths'
@@ -41,6 +41,19 @@ export default function HomePage() {
   const pick = useLocalized()
   const progress = useAllProgress()
   const contents = catalogRepository.listContents()
+  const [query, setQuery] = useState('')
+  const [category, setCategory] = useState<string | null>(null)
+  const programs = catalogRepository.listPrograms()
+  const categoryIds = [...new Set(programs.flatMap((p) => p.categoryIds))]
+  const normalize = (value: string) => value.toLowerCase().normalize('NFKD').replace(/\p{M}/gu, '').replace(/ـ/g, '').trim()
+  const term = normalize(query)
+  const filtering = Boolean(term || category)
+  const matches = contents.filter((content) => {
+    const program = catalogRepository.getProgram(content.programId)
+    if (category && !program?.categoryIds.includes(category)) return false
+    const fields = [content.title.ar, content.title.en, content.description.ar, content.description.en, program?.title.ar ?? '', program?.title.en ?? '']
+    return !term || normalize(fields.join(' ')).includes(term)
+  })
   const locale = usePreferences((s) => s.locale)
   const featured = contents.find((content) => content.audio)
   const featuredProgram = featured && catalogRepository.getProgram(featured.programId)
@@ -61,7 +74,32 @@ export default function HomePage() {
         <BalanceMeter className="w-full max-w-xs" />
       </div>
 
-      {featured && featured.audio ? (
+      <section aria-label={t('home.search')} className="flex min-w-0 flex-col gap-4">
+        <div role="search" className="flex min-h-14 items-center gap-3 rounded-xl border border-line bg-elevated px-4 focus-within:ring-2 focus-within:ring-brand-violet">
+          <Search className="size-5 shrink-0 text-ink-muted" aria-hidden="true" />
+          <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t('home.search')} placeholder={t('home.search')} className="min-w-0 flex-1 bg-transparent py-3 text-body text-ink outline-none placeholder:text-ink-muted" />
+          {query ? <button type="button" onClick={() => setQuery('')} aria-label={t('home.clearSearch')} className="flex size-11 shrink-0 items-center justify-center rounded-full text-ink-muted hover:bg-canvas"><X className="size-5" aria-hidden="true" /></button> : null}
+        </div>
+        <div role="group" aria-label={t('home.categories')} className="flex flex-wrap gap-2">
+          {[null, ...categoryIds].map((id) => {
+            const item = id ? catalogRepository.getCategory(id) : undefined
+            if (id && !item) return null
+            return <button key={id ?? 'all'} type="button" aria-pressed={category === id} onClick={() => setCategory(id)} className={cn('min-h-11 rounded-full border px-4 text-body font-medium', category === id ? 'border-ink bg-ink text-canvas' : 'border-line text-ink hover:bg-elevated')}>{item ? pick(item.title) : t('home.all')}</button>
+          })}
+        </div>
+      </section>
+
+      {filtering ? (
+        <section aria-label={t('home.results')}>
+          <h2 className="text-h3 text-ink">{t('home.results')}</h2>
+          <p role="status" className="mt-2 text-caption text-ink-muted">{matches.length === 0 ? t('home.noResults') : matches.length}</p>
+          <div className="mt-4 flex flex-wrap gap-4">
+            {matches.map((content) => <ContentCard key={content.id} content={content} />)}
+          </div>
+        </section>
+      ) : null}
+
+      {!filtering && featured && featured.audio ? (
         <section aria-label={pick(featured.title)} className="grid overflow-hidden rounded-2xl bg-elevated md:grid-cols-2">
           <ContentCover tone={featuredProgram?.tone ?? 'blue'} seed={2} className="aspect-[16/10] w-full md:aspect-auto md:min-h-80" />
           <div className="flex flex-col justify-center gap-4 p-6 sm:p-8 lg:p-12">
@@ -79,7 +117,7 @@ export default function HomePage() {
         </section>
       ) : null}
 
-      {inProgress.length > 0 ? (
+      {!filtering && inProgress.length > 0 ? (
         <Shelf title={t('home.continue')}>
           {inProgress.map(({ content, pct }) => (
             <ContentCard key={content.id} content={content} progressPct={pct} />
@@ -87,7 +125,7 @@ export default function HomePage() {
         </Shelf>
       ) : null}
 
-      <section aria-labelledby="programs-title">
+      {!filtering ? <section aria-labelledby="programs-title">
         <h2 id="programs-title" className="text-h3 text-ink">
           {t('home.catalog')}
         </h2>
@@ -108,7 +146,7 @@ export default function HomePage() {
             </div>
           ))}
         </div>
-      </section>
+      </section> : null}
     </div>
   )
 }
