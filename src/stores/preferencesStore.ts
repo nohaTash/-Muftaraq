@@ -2,16 +2,19 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { detectDeviceLocale } from '@/locales'
 import type { Locale } from '@/locales/types'
+import type { DecisionSeconds } from '@/types/branching'
 
 export type ThemePreference = 'system' | 'light' | 'dark'
 
 interface PreferencesState {
   locale: Locale
   theme: ThemePreference
+  decisionSeconds: DecisionSeconds
   /** Studio desktop sidebar: 248px expanded / 72px collapsed (spec ch.15). */
   studioSidebarCollapsed: boolean
   setLocale: (locale: Locale) => void
   setTheme: (theme: ThemePreference) => void
+  setDecisionSeconds: (seconds: DecisionSeconds) => void
   toggleStudioSidebar: () => void
 }
 
@@ -27,16 +30,18 @@ export const usePreferences = create<PreferencesState>()(
     (set) => ({
       locale: detectDeviceLocale(),
       theme: 'system',
+      decisionSeconds: 15,
       studioSidebarCollapsed: false,
       setLocale: (locale) => set({ locale }),
       setTheme: (theme) => set({ theme }),
+      setDecisionSeconds: (decisionSeconds) => set({ decisionSeconds }),
       toggleStudioSidebar: () => set((s) => ({ studioSidebarCollapsed: !s.studioSidebarCollapsed })),
     }),
     {
       // Must match the key read by the pre-paint script in index.html.
       name: 'muftaraq:preferences',
       version: 1,
-      partialize: (s) => ({ locale: s.locale, theme: s.theme, studioSidebarCollapsed: s.studioSidebarCollapsed }),
+      partialize: (s) => ({ locale: s.locale, theme: s.theme, studioSidebarCollapsed: s.studioSidebarCollapsed, decisionSeconds: s.decisionSeconds }),
     },
   ),
 )

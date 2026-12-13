@@ -3,6 +3,8 @@ import { useOutletContext, useParams } from 'react-router'
 import { SearchX } from 'lucide-react'
 import { StateView } from '@/components/feedback/StateView'
 import { ButtonLink } from '@/components/ui/Button'
+import { getBranchGraph } from '@/features/branching/branchingEngine'
+import { DeferredExploration } from '@/features/branching/DeferredExploration'
 import { ContentContext, ContentDetailsHero } from '@/features/content-details/ContentDetailsHero'
 import { ContentDetailsTabs } from '@/features/content-details/ContentDetailsTabs'
 import { ContentAssistantEntry, ContentOverview, ContentRelated } from '@/features/content-details/ContentEditorialPanels'
@@ -63,6 +65,7 @@ function ContentDetails({ content, returnTo }: { content: Content; returnTo: str
         knowledge={<ContentKnowledge content={content} categories={categories} />}
         related={<ContentRelated content={content} />}
       />
+      {getBranchGraph(content) ? <DeferredExploration contentId={content.id} /> : null}
       <ContentAssistantEntry content={content} />
     </article>
   )

@@ -20,10 +20,13 @@ export function PlayerStatusNote({ className }: { className?: string }) {
   const t = useT()
   const transport = usePlayer((s) => s.transport)
   const reason = usePlayer((s) => s.pauseReason)
+  const branch = usePlayer((s) => s.branch)
 
   let key: TranslationKey | null = null
   let tone: 'neutral' | 'warning' | 'error' = 'neutral'
-  if (transport === 'error') [key, tone] = ['player.state.error', 'error']
+  if (branch.unavailable) [key, tone] = ['branch.unavailable', 'error']
+  else if (branch.pathCompleted) key = 'branch.finished'
+  else if (transport === 'error') [key, tone] = ['player.state.error', 'error']
   else if (transport === 'ended') key = 'player.state.ended'
   else if (transport === 'buffering') key = 'player.state.buffering'
   else if (reason === 'quota') [key, tone] = ['player.state.quota', 'warning']

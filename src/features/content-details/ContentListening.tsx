@@ -1,5 +1,6 @@
 import { ArrowUpRight, CircleCheck, Play, RotateCcw, ScrollText } from 'lucide-react'
 import { Button, ButtonLink, buttonClasses } from '@/components/ui/Button'
+import { getBranchGraph } from '@/features/branching/branchingEngine'
 import { formatClock, segmentAt } from '@/features/player/listeningMath'
 import { usePlayer } from '@/features/player/playerStore'
 import { useLocalized } from '@/hooks/useLocalized'
@@ -32,6 +33,7 @@ export function ContentPlaybackActions({ content, playback }: { content: Content
   const canResume = Boolean(progress && !progress.completed && progress.positionMs > 0)
   const duration = progress?.durationMs || content.audio.durationMs
   const wallMs = history?.intervals.reduce((total, interval) => total + interval.wallMs, 0) ?? 0
+  const graph = getBranchGraph(content)
   return (
     <div className="mt-4">
       <div className="flex flex-wrap items-center gap-2" aria-busy={pending || undefined}>
@@ -44,6 +46,8 @@ export function ContentPlaybackActions({ content, playback }: { content: Content
           </Button>
         )}
         {canResume || playing ? <Button variant="secondary" className="max-w-full whitespace-normal!" disabled={pending || quotaReached} onClick={() => void start({ fromStart: true })}><RotateCcw aria-hidden="true" /><span className="min-w-0 [overflow-wrap:anywhere]">{t('content.fromStart')}</span></Button> : null}
+        {graph && !playing ? <Button variant="secondary" className="max-w-full whitespace-normal!" disabled={pending || quotaReached || !ready}
+          onClick={() => void start({ mode: 'interactive' })}>{t('player.mode.interactive')}</Button> : null}
         {readAction}
       </div>
       {!ready && !playing ? <p role="status" className="mt-2 text-caption text-ink-muted">{t('state.loading')}</p> : null}
@@ -68,7 +72,7 @@ export function ContentPlaybackActions({ content, playback }: { content: Content
 export function ContentSegments({ content, playback }: { content: Content; playback: Playback }) {
   const t = useT()
   const pick = useLocalized()
-  const currentId = usePlayer((s) => s.contentId === content.id ? segmentAt(content.segments, s.positionMs)?.id : undefined)
+  const currentId = usePlayer((s) => s.contentId === content.id && !s.branch.active ? segmentAt(content.segments, s.originalMs)?.id : undefined)
   if (!content.segments.length) return null
   const playable = canPlayContent(content)
   const { history, pending, quotaReached, start } = playback
@@ -82,7 +86,7 @@ export function ContentSegments({ content, playback }: { content: Content; playb
         {content.segments.toSorted((a, b) => a.index - b.index).map((segment) => {
           const title = pick(segment.title)
           const duration = segment.endMs - segment.startMs
-          const coverage = history?.intervals.length ? segmentCoverage(segment, history.intervals) : 0
+          const coverage = history?.intervals.length ? segmentCoverage(segment, history.intervals.filter((interval) => !interval.branch)) : 0
           const current = segment.id === currentId
           return (
             <li key={segment.id} aria-current={current || undefined} className={cn('relative grid grid-cols-[1.65rem_minmax(0,1fr)] items-start gap-x-2.5 gap-y-2 px-2 py-3.5 lg:grid-cols-[1.8rem_minmax(0,1fr)_minmax(0,1.45fr)] lg:items-center', current && 'bg-accent-soft/45')}>

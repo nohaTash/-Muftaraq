@@ -2,6 +2,7 @@ import { Link } from 'react-router'
 import { useLocalized } from '@/hooks/useLocalized'
 import { useT } from '@/hooks/useT'
 import { formatClock } from '@/features/player/listeningMath'
+import { usePlayer } from '@/features/player/playerStore'
 import { catalogRepository } from '@/services/repositories/catalogRepository'
 import { paths } from '@/routes/paths'
 import type { PlaybackProgress } from '@/types/listening'
@@ -15,6 +16,7 @@ export function ContentCard({ content, progress, className }: { content: Content
   const t = useT()
   const pick = useLocalized()
   const program = catalogRepository.getProgram(content.programId)
+  const resumeBranch = usePlayer((state) => progress?.sessionId === state.sessionId ? state.branch : undefined)
   const duration = progress?.durationMs || content.audio?.durationMs || 0
   const position = progress ? Math.min(duration, Math.max(0, progress.positionMs)) : 0
 
@@ -41,7 +43,9 @@ export function ContentCard({ content, progress, className }: { content: Content
             {duration > 0 ? (
               <>
                 <progress value={position} max={duration} aria-label={t('home.progress')} className="block h-1.5 w-full max-w-xs accent-accent" />
-                <p className="text-caption text-ink-muted">{t('player.mode.free')} <span aria-hidden="true">·</span> <bdi>{formatClock(duration - position)}</bdi> {t('home.remaining')}</p>
+                <p className="text-caption text-ink-muted">{t(resumeBranch?.mode === 'interactive' ? 'player.mode.interactive' : 'player.mode.free')} <span aria-hidden="true">·</span> <bdi>{formatClock(duration - position)}</bdi> {t('home.remaining')}
+                  {resumeBranch?.pending ? <> <span aria-hidden="true">·</span> {t('branch.pending')}</> : null}
+                </p>
               </>
             ) : null}
             <ContentPlayButton content={content} resume />

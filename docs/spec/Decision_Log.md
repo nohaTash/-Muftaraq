@@ -34,3 +34,14 @@ Export decisions: English implementation prose with Arabic terminology; compact 
 - The clipboard action copies only the canonical Details URL for the existing public licensed record. It includes no personal state and conveys no new permission. Production rights and authenticated sharing remain under AUD-10.
 - Resume checks the session’s content and version. Segment-only playback stops at the authored endpoint and interval coverage is clipped to the segment. Continue-from is an explicit unbounded seek within the original episode. The five neutral segment titles are preserved pending AUD-08.
 - The available audio’s verified language is Arabic. Original and platform publication dates are independently optional. Year-only and month-only archival dates retain that precision. AI draft context carries the content ID and the exact version without sending the question.
+
+## Provisional APP-03 and SM-02 implementation choices (2026-12-14)
+
+| Audit | Local decision | Outstanding |
+|---|---|---|
+| AUD-04 | Path, decision and deferred sections use the existing `/app/player` page. The header links to the corresponding Details page. | Supporting product routes remain under review. |
+| AUD-05 | Original transport ending, bounded segment ending, path ending and unique coverage are separate. Deferred completion requires coverage of every authored clip range and reaching the endpoint. | Product summary rules and mastery thresholds remain open. |
+| AUD-06 | The existing simulated Free plan counts elapsed playing time and uses the device-local date. Main, branch and independent deferred playback share that allowance. | Account quota, authoritative reset time and commercial treatment remain open. |
+| AUD-08 | Immutable graphs attach to licensed content versions. Original forks may select linear clip sequences ending at an authored safe return or a divergent endpoint. The one real recording remains Free. Synthetic fixtures exist inside tests. | The real recording needs verified context, authored relationships and authorized clips with source, rights and anchored timing. |
+| AUD-10 | Optional branch checkpoints and branch interval persistence require a per-session local remember choice. Automatic deferral requires a separate session opt-in and resets on restore. Explicit defer and its subsequent progress are stored locally. | Production authorization, retention, consent withdrawal, synchronization and multi-tab authority remain open. |
+| AUD-12 | The first valid decision handled for each session/fork wins. A seek skips prompts, and a subsequent actual playback crossing can trigger an unresolved fork. Switching to Free cancels a waiting choice and keeps playback paused. A restored countdown is paused until explicitly resumed. | Final encounter, timer, restoration and voice policies require product review. |

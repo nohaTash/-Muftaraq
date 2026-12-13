@@ -1,3 +1,5 @@
+import type { BranchGraph } from './branching'
+
 /** Text in both languages — used for seed/content data (UI copy lives in src/locales). */
 export interface Bilingual {
   ar: string
@@ -86,6 +88,7 @@ export interface Content {
   /** null = no authorized audio yet → cannot play. */
   audio: MediaAsset | null
   segments: ContentSegment[]
+  branchGraph?: BranchGraph
   /**
    * 'fictional' = demo record from spec ch.17 (no audio).
    * 'real' = genuine third-party recording used under its licence — never presented as ours.

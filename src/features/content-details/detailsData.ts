@@ -4,14 +4,6 @@ import { catalogRepository } from '@/services/repositories/catalogRepository'
 import type { ListeningInterval } from '@/types/listening'
 import type { Bilingual, Content, ContentSegment } from '@/types/media'
 
-/** Presentation records supplied by future modules after disclosure and rights checks. */
-export interface BranchPreviewRecord {
-  id: string
-  atMs: number
-  structure: 'return' | 'divergent'
-  options: readonly { id: string; title: Bilingual; durationMs?: number; returnAtMs?: number }[]
-}
-
 interface Evidence {
   contentId: string
   versionId: string

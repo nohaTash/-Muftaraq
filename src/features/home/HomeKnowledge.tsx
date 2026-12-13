@@ -1,25 +1,16 @@
-import { ArrowUpRight, GitFork, Route, Sparkles } from 'lucide-react'
+import { ArrowUpRight, Route, Sparkles } from 'lucide-react'
 import { Link } from 'react-router'
-import { Button, ButtonLink } from '@/components/ui/Button'
+import { ButtonLink } from '@/components/ui/Button'
 import { ContentCover } from '@/features/content/ContentCover'
 import { JourneyCard, type JourneyPreview } from '@/features/content/JourneyCard'
-import { formatClock } from '@/features/player/listeningMath'
 import { formatMinutes, useLocalized } from '@/hooks/useLocalized'
 import { useT } from '@/hooks/useT'
 import type { TranslationKey } from '@/locales/types'
 import { paths } from '@/routes/paths'
 import { usePreferences } from '@/stores/preferencesStore'
-import type { Bilingual, Content } from '@/types/media'
+import type { Bilingual } from '@/types/media'
 
 /** Cards accept projections of future modules. They do not create or store product records. */
-interface DeferredPreview {
-  id: string
-  content: Content
-  title: Bilingual
-  context: Bilingual
-  options: readonly { id: string; to: string; title: Bilingual; durationMs?: number; positionMs?: number }[]
-}
-
 interface KnowledgePreview {
   id: string
   kind: 'concept' | 'idea' | 'quote' | 'topic'
@@ -60,44 +51,6 @@ export function KnowledgeJourneys({ journeys = [], builderPath }: { journeys?: r
       </div>
       {journeys.length ? <div className="grid gap-4 p-4 md:grid-cols-2">{journeys.map((journey) => <JourneyCard key={journey.id} journey={journey} />)}</div> : null}
     </section>
-  )
-}
-
-type DeferredProps = { items?: readonly DeferredPreview[]; onDismiss?: (id: string) => void }
-
-export function DeferredExploration({ items = [], onDismiss }: DeferredProps) {
-  const t = useT()
-  const unique = [...new Map(items.map((item) => [item.id, item])).values()]
-  return (
-    <section aria-labelledby="home-deferred-title" className="border-t border-line pt-4">
-      <GitFork className="mb-2 size-5 text-accent-ink" aria-hidden="true" />
-      <h2 id="home-deferred-title" className="text-h3 text-ink">{t('home.deferred')}</h2>
-      {unique.length ? <div className="mt-3 space-y-3">{unique.map((item) => <DeferredExplorationCard key={item.id} item={item} onDismiss={onDismiss} />)}</div>
-        : <p className="mt-2 text-small text-ink-muted">{t('home.deferredUnavailable')}</p>}
-    </section>
-  )
-}
-
-function DeferredExplorationCard({ item, onDismiss }: { item: DeferredPreview; onDismiss?: (id: string) => void }) {
-  const t = useT()
-  const pick = useLocalized()
-  return (
-    <article className="rounded-md border border-line bg-surface p-4">
-      <Link to={paths.app.content(item.content.id)} className="text-caption text-accent-ink underline">{pick(item.content.title)}</Link>
-      <h3 className="mt-1 text-h4 text-ink">{pick(item.title)}</h3>
-      <p className="mt-1 text-small text-ink-muted">{pick(item.context)}</p>
-      <ul className="mt-2 divide-y divide-line">
-        {item.options.map((option) => (
-          <li key={option.id} className="py-1.5">
-            <Link to={option.to} className="inline-flex min-h-11 items-center gap-2 text-body text-accent-ink underline">
-              {pick(option.title)} {option.durationMs !== undefined ? <bdi>{formatClock(option.durationMs)}</bdi> : null}
-            </Link>
-            {option.positionMs !== undefined && option.durationMs ? <progress aria-label={`${t('home.progress')}: ${pick(option.title)}`} value={option.positionMs} max={option.durationMs} className="block h-1.5 w-full accent-accent" /> : null}
-          </li>
-        ))}
-      </ul>
-      {onDismiss ? <Button variant="ghost" onClick={() => onDismiss(item.id)}>{t('home.dismissDeferred')}</Button> : null}
-    </article>
   )
 }
 

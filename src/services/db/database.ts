@@ -4,9 +4,9 @@
  * (spec ch.18: "Repository layer isolates persistence").
  */
 export const DB_NAME = 'muftaraq'
-export const DB_VERSION = 1
+export const DB_VERSION = 2
 
-export type StoreName = 'sessions' | 'intervals' | 'progress' | 'balance'
+export type StoreName = 'sessions' | 'intervals' | 'progress' | 'balance' | 'branchCheckpoints' | 'deferred'
 
 let dbPromise: Promise<IDBDatabase> | null = null
 
@@ -23,8 +23,17 @@ export function openDatabase(): Promise<IDBDatabase> {
       }
       if (!db.objectStoreNames.contains('progress')) db.createObjectStore('progress', { keyPath: 'contentId' })
       if (!db.objectStoreNames.contains('balance')) db.createObjectStore('balance', { keyPath: 'date' })
+      if (!db.objectStoreNames.contains('branchCheckpoints')) db.createObjectStore('branchCheckpoints', { keyPath: 'sessionId' })
+      if (!db.objectStoreNames.contains('deferred')) db.createObjectStore('deferred', { keyPath: 'id' })
     }
-    request.onsuccess = () => resolve(request.result)
+    request.onsuccess = () => {
+      const db = request.result
+      db.onversionchange = () => {
+        db.close()
+        dbPromise = null
+      }
+      resolve(db)
+    }
     request.onerror = () => reject(request.error)
   })
   return dbPromise

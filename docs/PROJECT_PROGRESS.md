@@ -1,7 +1,7 @@
 # MUFTARAQ — Project Progress
 
 > Continuity file. Read this first in any new session, then `docs/spec/README_AI.md`.
-> Last updated: 2026-12-13 · Phase 02 includes the editorial App Home (APP-01) and Content Details (APP-02). Branching remains the next product phase.
+> Last updated 2026-12-14 · APP-03 and the Phase 03 local engine are implemented. The real licensed recording remains available in Free Listening.
 
 ## Phases (Master Specification ch.18)
 
@@ -9,7 +9,7 @@
 |---|---|---|
 | 01 | Foundation | ✅ Approved by user (initially), hub redesigned on request |
 | 02 | Player (SM-01, APP-01/02/03, global audio, mini player) | ✅ Done — runs on real CC BY-SA audio (see "Real audio" below) |
-| 03 | Branching (SM-02) | ⏳ Next |
+| 03 | Branching (SM-02) | Engine implemented and verified with isolated synthetic audio. Authorized authored content pending under AUD-08. |
 | 04 | Personal knowledge (SM-07, APP-04, APP-07) | Pending |
 | 05 | Journeys & AI (SM-04, SM-06, APP-05, APP-06) | Pending |
 | 06 | Studio content (ST-01, ST-02, SM-09, SM-12) | Pending |
@@ -21,6 +21,29 @@
 | 12 | Demo | Pending |
 
 Screen → phase mapping in `src/data/screens.ts` is **our proposal**; the spec only names module phases.
+
+## Editorial Player APP-03 and Branching SM-02 (2026-12-14)
+
+| Region | Status | Behavior |
+|---|---|---|
+| 1–2. Header and identity | Functional | Return to Details, program, cover, episode identity, verified catalog metadata and current context. |
+| 3. Listening mode | Functional, branching verified with synthetic audio | Free plays continuously. Interactive is offered when the content version has a valid and locally authorized graph. Switching mode preserves the session. |
+| 4–5. Segment and timeline | Functional | Segment number, title, progress and source. The timeline separates original time from branch media time. Evidence reports wall time and unique original coverage separately. |
+| 6–7. Transport and speed | Functional | Existing global audio, play/pause, seek, ±15 seconds, replay, errors and seven rates from 0.5× to 2×. |
+| 8. Knowledge context | Integration-ready | The panel can render versioned, source-backed records for the active original segment. The present catalog provides attribution and neutral chapter titles. |
+| 9. Fork indicators | Verified with synthetic audio | Authored markers and textual states for upcoming, passed, pending, chosen, continued, deferred and previously explored forks. Future option titles stay inside decisions and the explicit Details preview. |
+| 10. Decision panel | Verified with synthetic audio | Accessible choices with purpose and duration, continue original, defer, editable timer defaults and separate manual/timeout recording. |
+| 11–12. Current path and return | Verified with synthetic audio | Readable actual decisions and current clip. Multi-clip paths can return at the authored anchor or end independently. |
+| 13. Deferred exploration | Functional locally, verified with synthetic audio | Deduplicated fork records, per-option coverage, resume and dismissal from the Player, Home and Details. An independent exploration preserves the original checkpoint. |
+| 14. Save context | Integration-ready | The player provides a typed position and existing evidence records for later save actions. The knowledge-library phase supplies writes and notes. |
+| 15. AI and voice | Editable text draft functional, remaining integrations pending | Carries the content version and current listening anchor into the existing draft. Voice capture, retrieval, answers and agent execution belong to Phase 05. |
+| 16. Listening balance | Functional with simulated Free plan | Device-local 30-minute daily allowance based on actual playing time, with pause and progress preservation at exhaustion. |
+| Mini Player, Home and Details | Functional | Persistent Mini Player identifies waiting decisions and branch context. Home can resume the active session. Details enables interactive entry and reveal of authored branches only for eligible content. |
+
+See [Branching architecture and verification](BRANCHING.md) for the transition rules, privacy choices, evidence and acceptance mapping. The production catalog still has one playable recording, `CC-WMEG-02`, and zero authorized graphs. The five existing neutral segments and the CC BY-SA media attribution remain the source of truth for that recording.
+
+- Verification passed 62 Vitest tests and 48 Playwright tests in Edge, including 20 APP-03 cases at 360px and 1280px. The decision flow was exercised at 200% root text size with the timer off and keyboard selection. Manual real-player reflow checks covered ten widths from 360px to 1440px at 100% and 200%.
+- TypeScript and the Vite production build passed. Vite reports a 534.24 kB main JavaScript chunk (173.87 kB gzip). The 19 local screenshots cover the real player, unavailable audio, the Mini Player and clearly labelled synthetic branching states.
 
 ## Editorial Content Details APP-02 (2026-12-13)
 
@@ -174,7 +197,7 @@ Deferred to their phase: React Flow (graphs), Recharts (analytics), idb/IndexedD
 
 | ID | Issue | Impact |
 |---|---|---|
-| AUD-08 | Real licensed audio now: 1 episode (CC BY-SA 4.0). Still missing: transcript, topic segment titles, branch clips for forks | Needed before Phase 03 fork authoring |
+| AUD-08 | One real licensed episode (CC BY-SA 4.0). Verified transcript or editorial listening review, authorized clips and authored graph still pending. | Required before activating Interactive Listening for real content |
 | AUD-06 | Daily reset timezone TBD | We use the device's local calendar date |
 | CONSENT | History consent (spec) not built yet; progress/intervals are stored locally regardless | Gate with onboarding/privacy consents |
 | ASSUME | Program → workspace ownership (Afaq→WS-001, others→WS-002) is our assumption | Confirm |
@@ -214,4 +237,4 @@ Deferred to their phase: React Flow (graphs), Recharts (analytics), idb/IndexedD
 
 ## Next step
 
-Before Phase 03: listen to CC-WMEG-02 (or get a transcript) to name its parts and choose fork points; decide branch sources (e.g. episode 1 of the same CC BY-SA podcast). Then Phase 03 — Branching (SM-02): authored fork points/options/defaults/return anchors (spec EP-001 plan had forks at 2, 6, 10 min), interactive mode with decision panel + timer (default 15 s), deterministic resolution, Branch & Return / Divergent, deferred exploration, mode switching (UF-04/05/06, AT-02…07, AT-17). Needs: authorized audio including branch clips (AUD-08), or explicit approval to continue on test signals.
+For real-content activation, review the recording or a verified transcript, confirm sources and permissions for each branch clip, then author the versioned decision prompts, defaults, clip ranges and safe endpoints. The local engine can be exercised independently using the isolated tests. Phase 04 Personal Knowledge remains a separate implementation phase.

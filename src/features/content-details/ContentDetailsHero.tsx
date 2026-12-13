@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { ArrowLeft, ArrowRight, ExternalLink, Headphones, Link2, ScrollText } from 'lucide-react'
 import { Button, ButtonLink } from '@/components/ui/Button'
+import { getBranchGraph } from '@/features/branching/branchingEngine'
 import { ContentCover } from '@/features/content/ContentCover'
 import { formatClock } from '@/features/player/listeningMath'
 import { useLocalized } from '@/hooks/useLocalized'
@@ -62,6 +63,7 @@ export function ContentDetailsHero({ content, program, children }: { content: Co
         <p className="mt-3 line-clamp-3 max-w-[50ch] text-body-lg text-ink-muted">{pick(content.description)}</p>
         <div className="mt-4 flex flex-wrap items-center gap-2">
           {canPlayContent(content) ? <span className="inline-flex max-w-full items-center gap-2 rounded-md bg-accent-soft px-3 py-1.5 text-small font-medium text-accent-ink"><Headphones className="size-4 shrink-0" aria-hidden="true" /><span className="min-w-0 [overflow-wrap:anywhere]">{t('details.audioAvailable')} <span aria-hidden="true">·</span> {t('player.mode.free')}</span></span> : null}
+          {getBranchGraph(content) ? <span className="rounded-md bg-accent-soft px-3 py-1.5 text-small text-accent-ink">{t('player.mode.interactive')}</span> : null}
           {content.text ? <span className="inline-flex items-center gap-2 rounded-full bg-accent-soft px-3 py-1.5 text-small font-medium text-accent-ink"><ScrollText className="size-4" aria-hidden="true" />{t('details.readable')}</span> : null}
         </div>
         {children}

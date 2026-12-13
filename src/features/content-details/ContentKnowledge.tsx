@@ -1,21 +1,23 @@
 import { CircleDot, GitFork, LibraryBig } from 'lucide-react'
 import { Link } from 'react-router'
+import { getBranchGraph } from '@/features/branching/branchingEngine'
 import { formatClock } from '@/features/player/listeningMath'
 import { useLocalized } from '@/hooks/useLocalized'
 import { useT } from '@/hooks/useT'
 import { paths } from '@/routes/paths'
 import { catalogRepository } from '@/services/repositories/catalogRepository'
 import type { Category, Content } from '@/types/media'
-import type { BranchPreviewRecord, KnowledgeRecord } from './detailsData'
+import type { ForkPoint } from '@/types/branching'
+import type { KnowledgeRecord } from './detailsData'
 
-export function ContentKnowledge({ content, categories, items = [], branches = [] }: {
+export function ContentKnowledge({ content, categories, items = [] }: {
   content: Content
   categories: readonly Category[]
   items?: readonly KnowledgeRecord[]
-  branches?: readonly BranchPreviewRecord[]
 }) {
   const t = useT()
   const pick = useLocalized()
+  const branches = getBranchGraph(content)?.forks ?? []
   const branching = branches.length > 0 || content.type === 'interactive' || content.type === 'branching-story'
   return (
     <div className="grid min-w-0 gap-6 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] md:gap-10">
@@ -38,7 +40,7 @@ export function ContentKnowledge({ content, categories, items = [], branches = [
   )
 }
 
-function KnowledgeItem(item: KnowledgeRecord) {
+export function KnowledgeItem(item: KnowledgeRecord) {
   const t = useT()
   const pick = useLocalized()
   const { contentId, versionId, segmentId, timestampMs, speaker } = item.evidence
@@ -62,7 +64,7 @@ function KnowledgeItem(item: KnowledgeRecord) {
   )
 }
 
-function ContentBranchPreview({ branches }: { branches: readonly BranchPreviewRecord[] }) {
+function ContentBranchPreview({ branches }: { branches: readonly ForkPoint[] }) {
   const t = useT()
   const pick = useLocalized()
   return (
@@ -74,9 +76,14 @@ function ContentBranchPreview({ branches }: { branches: readonly BranchPreviewRe
           <ol className="ms-2 space-y-3 border-s border-line ps-4 py-2">
             {branches.map((branch) => (
               <li key={branch.id}>
-                <p className="flex items-center gap-2 text-small font-medium text-ink"><CircleDot className="size-3.5 text-accent-ink" aria-hidden="true" /><bdi>{formatClock(branch.atMs)}</bdi>{t(`details.branch.${branch.structure}`)}</p>
+                <p className="flex items-center gap-2 text-small font-medium text-ink"><CircleDot className="size-3.5 text-accent-ink" aria-hidden="true" /><bdi>{formatClock(branch.atMs)}</bdi>{pick(branch.context)}</p>
                 <ul className="mt-1 space-y-1 border-s border-dashed border-line ms-2 ps-3 text-small text-ink-muted">
-                  {branch.options.map((option) => <li key={option.id}>{pick(option.title)} {option.durationMs !== undefined ? <bdi>{formatClock(option.durationMs)}</bdi> : null} {option.returnAtMs !== undefined ? <span>{t('details.branch.returnAt')} <bdi>{formatClock(option.returnAtMs)}</bdi></span> : null}</li>)}
+                  {branch.options.map((option) => (
+                    <li key={option.id}>
+                      {pick(option.title)} · {t(`details.branch.${option.path.kind}`)} · <bdi>{formatClock(option.path.clips.reduce((sum, clip) => sum + clip.endMs - clip.startMs, 0))}</bdi>
+                      {option.path.kind === 'return' ? <> · {t('details.branch.returnAt')} <bdi>{formatClock(option.path.returnAtMs)}</bdi></> : null}
+                    </li>
+                  ))}
                 </ul>
               </li>
             ))}

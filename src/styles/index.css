@@ -155,7 +155,7 @@
   appearance: none;
   width: 16px;
   height: 16px;
-  margin-top: 4px;
+  margin-top: calc((2.75rem - 16px) / 2);
   border-radius: 9999px;
   background: var(--mf-ink);
   box-shadow: 0 0 0 4px color-mix(in oklab, var(--mf-canvas) 70%, transparent);

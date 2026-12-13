@@ -4,10 +4,14 @@ import { StateView } from '@/components/feedback/StateView'
 import { ButtonLink } from '@/components/ui/Button'
 import { IconButton } from '@/components/ui/IconButton'
 import { SegmentedControl } from '@/components/ui/SegmentedControl'
+import { activeClip, getBranchGraph } from '@/features/branching/branchingEngine'
+import { DeferredExploration } from '@/features/branching/DeferredExploration'
 import { ContentCover } from '@/features/content/ContentCover'
 import { audioEngine } from '@/features/player/audioEngine'
-import { PLAYBACK_RATES, formatClock, segmentAt } from '@/features/player/listeningMath'
-import { BalanceMeter, PlayerStatusNote, SourceAttribution, useCurrentContent } from '@/features/player/PlayerBits'
+import { PLAYBACK_RATES } from '@/features/player/listeningMath'
+import { BalanceMeter, PlayerStatusNote, useCurrentContent } from '@/features/player/PlayerBits'
+import { CurrentPath, InteractiveDecision, PlayerModeSelector } from '@/features/player/PlayerBranching'
+import { PlayerContext, SegmentList } from '@/features/player/PlayerContext'
 import { PlayPauseButton } from '@/features/player/PlayPauseButton'
 import { usePlayer } from '@/features/player/playerStore'
 import { Timeline } from '@/features/player/Timeline'
@@ -17,29 +21,15 @@ import { catalogRepository } from '@/services/repositories/catalogRepository'
 import { paths } from '@/routes/paths'
 import { usePreferences } from '@/stores/preferencesStore'
 import type { Content } from '@/types/media'
-import { cn } from '@/utils/cn'
 
-/**
- * Player (APP-03) — Phase 02 scope: Free Listening with the global audio engine.
- * Fork markers, decision panel, interactive mode and deferred exploration are Phase 03;
- * save/AI/voice are later phases — none are shown until they work.
- */
 export default function PlayerPage() {
   const t = useT()
   const content = useCurrentContent()
-
   if (!content) {
-    return (
-      <StateView
-        headingLevel="h1"
-        icon={<Headphones />}
-        title={t('player.empty.title')}
-        body={t('player.empty.body')}
-        action={<ButtonLink to={paths.app.home}>{t('nav.app.home')}</ButtonLink>}
-      />
-    )
+    return <StateView headingLevel="h1" icon={<Headphones />} title={t('player.empty.title')}
+      body={t('player.empty.body')} action={<ButtonLink to={paths.app.home}>{t('nav.app.home')}</ButtonLink>} />
   }
-  return <LoadedPlayer content={content} />
+  return <LoadedPlayer key={content.versionId} content={content} />
 }
 
 function LoadedPlayer({ content }: { content: Content }) {
@@ -47,130 +37,59 @@ function LoadedPlayer({ content }: { content: Content }) {
   const pick = useLocalized()
   const rtl = usePreferences((s) => s.locale) === 'ar'
   const rate = usePlayer((s) => s.rate)
+  const branch = usePlayer((s) => s.branch)
   const program = catalogRepository.getProgram(content.programId)
   const BackIcon = rtl ? ArrowRight : ArrowLeft
+  const graph = getBranchGraph(content)
+  const current = activeClip(graph, branch.active)
+  const locked = Boolean(branch.pending || branch.pathCompleted)
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-12">
-      <section aria-labelledby="player-title" className="mx-auto w-full max-w-md lg:max-w-none">
-        <div className="mb-5 flex items-center gap-2">
-          <Link
-            to={paths.app.content(content.id)}
-            className="pressable inline-flex size-11 items-center justify-center rounded-sm text-ink-muted hover:bg-elevated hover:text-ink"
-            aria-label={t('common.back')}
-          >
+    <div className="grid min-w-0 gap-8 lg:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)] lg:gap-10">
+      <section aria-labelledby="player-title" className="mx-auto w-full min-w-0 max-w-xl lg:max-w-none">
+        <header className="mb-4 flex flex-wrap items-center gap-2 border-b border-line pb-2">
+          <Link to={paths.app.content(content.id)} aria-label={t('common.back')} className="pressable inline-flex size-11 shrink-0 items-center justify-center rounded-sm text-accent-ink hover:bg-elevated">
             <BackIcon className="size-5" aria-hidden="true" />
           </Link>
-          <span className="text-small text-ink-muted">{t('player.nowPlaying')}</span>
-        </div>
+          <p className="min-w-0 text-small text-ink-muted">{t('player.nowPlaying')}{program ? <> · {pick(program.title)}</> : null}</p>
+          {graph ? <a href="#player-path" className="ms-auto inline-flex min-h-11 items-center text-small text-accent-ink underline">{t('branch.path')}</a> : null}
+        </header>
 
-        <div className="lg:flex lg:items-end lg:gap-8">
-          <ContentCover
-            tone={program?.tone ?? 'blue'}
-            artworkId={content.id}
-            className="aspect-square w-full rounded-xl shadow-md lg:w-72 lg:shrink-0"
-          />
-          <div className="mt-6 min-w-0 lg:mt-0">
-            <p className="text-small text-ink-muted">
-              {program ? pick(program.title) : null} · {t(`content.type.${content.type}`)}
-            </p>
-            <h1 id="player-title" className="mt-1 text-h2 text-ink lg:text-h1 text-balance">
-              {pick(content.title)}
-            </h1>
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-3 py-1 text-small font-medium text-accent-ink">
-                {t('player.mode.free')}
-              </span>
-              <CurrentSegmentLabel content={content} />
-            </div>
+        <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:items-center sm:gap-6">
+          <ContentCover tone={program?.tone} artworkId={content.id} priority className="aspect-[5/4] w-full rounded-xl" />
+          <div className="min-w-0">
+            <p className="text-small font-medium text-accent-ink">{t(`content.type.${content.type}`)}</p>
+            <h1 id="player-title" className="mt-1 text-h1 text-balance text-ink [overflow-wrap:anywhere]">{pick(content.title)}</h1>
+            {content.creator ? <p className="mt-2 text-small text-ink-muted">{pick(content.creator)}</p> : null}
+            <div className="mt-3"><PlayerModeSelector graph={graph} /></div>
           </div>
         </div>
 
-        <div className="mt-8">
-          <Timeline segments={content.segments} />
+        <div className="mt-5"><InteractiveDecision graph={graph} /></div>
+
+        <div className="mt-5 border-y border-line py-3">
+          <Timeline key={current?.clip.id ?? 'original'} segments={content.segments} graph={graph} clip={current?.clip} />
+          <div className="mt-2 flex flex-wrap items-center justify-center gap-4 sm:gap-6">
+            <IconButton label={t('player.skipBack')} icon={<RotateCcw aria-hidden="true" />} disabled={locked} onClick={() => audioEngine.skip(-1)} className="size-12" />
+            <PlayPauseButton size="lg" />
+            <IconButton label={t('player.skipForward')} icon={<RotateCw aria-hidden="true" />} disabled={locked} onClick={() => audioEngine.skip(1)} className="size-12" />
+          </div>
+          <PlayerStatusNote className="mt-4" />
         </div>
 
-        <div className="mt-4 flex items-center justify-center gap-6">
-          {/* Playback symbols don't mirror in RTL (spec ch.15). */}
-          <IconButton label={t('player.skipBack')} icon={<RotateCcw aria-hidden="true" />} onClick={() => audioEngine.skip(-1)} className="size-12" />
-          <PlayPauseButton size="lg" />
-          <IconButton label={t('player.skipForward')} icon={<RotateCw aria-hidden="true" />} onClick={() => audioEngine.skip(1)} className="size-12" />
+        <div className="mt-5">
+          <SegmentedControl<string> legend={t('player.speed')} value={String(rate)} onChange={(value) => audioEngine.setRate(Number(value))}
+            options={PLAYBACK_RATES.map((value) => ({ value: String(value), label: `⁦${value}×⁩` }))} />
         </div>
-
-        <PlayerStatusNote className="mt-5" />
-
-        <div className="mt-6">
-          <SegmentedControl<string>
-            legend={t('player.speed')}
-            value={String(rate)}
-            onChange={(v) => audioEngine.setRate(Number(v))}
-            // ⁦…⁩ isolates the label as LTR so "1.5×" doesn't flip to "×1.5" in Arabic
-            options={PLAYBACK_RATES.map((r) => ({ value: String(r), label: `⁦${r}×⁩` }))}
-          />
-        </div>
-
-        {content.audio ? <SourceAttribution license={content.audio.license} className="mt-6" /> : null}
       </section>
 
-      <aside className="flex flex-col gap-6">
-        <SegmentList content={content} />
-        <div className="rounded-lg border border-line bg-surface p-4">
-          <BalanceMeter />
-        </div>
+      <aside className="flex min-w-0 flex-col gap-6">
+        <PlayerContext content={content} current={current} />
+        {graph ? <CurrentPath graph={graph} content={content} /> : null}
+        {!current ? <SegmentList content={content} /> : null}
+        <div className="rounded-lg border border-line bg-surface p-4"><BalanceMeter /></div>
+        {graph ? <DeferredExploration contentId={content.id} /> : null}
       </aside>
     </div>
-  )
-}
-
-function CurrentSegmentLabel({ content }: { content: Content }) {
-  const t = useT()
-  const pick = useLocalized()
-  const positionMs = usePlayer((s) => s.positionMs)
-  const segment = segmentAt(content.segments, positionMs)
-  if (!segment) return null
-  return (
-    <span className="text-small text-ink-muted">
-      <span className="sr-only">{t('player.currentSegment')}: </span>
-      {segment.index + 1}. {pick(segment.title)}
-    </span>
-  )
-}
-
-/** Segments of the loaded content; the current one is highlighted, tap to jump. */
-function SegmentList({ content }: { content: Content }) {
-  const t = useT()
-  const pick = useLocalized()
-  const positionMs = usePlayer((s) => s.positionMs)
-  const current = segmentAt(content.segments, positionMs)
-  if (content.segments.length === 0) return null
-  return (
-    <section aria-labelledby="segments-title">
-      <h2 id="segments-title" className="mb-3 text-h4 text-ink">
-        {t('content.segments')}
-      </h2>
-      <ol className="flex flex-col">
-        {content.segments.map((s) => {
-          const isCurrent = s.id === current?.id
-          return (
-            <li key={s.id}>
-              <button
-                type="button"
-                onClick={() => audioEngine.seek(s.startMs)}
-                aria-current={isCurrent ? 'true' : undefined}
-                className={cn(
-                  'pressable relative flex w-full items-center gap-3 rounded-sm px-3 py-2.5 text-start',
-                  isCurrent ? 'bg-elevated text-ink' : 'text-ink-muted hover:bg-elevated hover:text-ink',
-                )}
-              >
-                {isCurrent ? <span aria-hidden="true" className="brand-path absolute inset-y-2 start-0 w-[3px] rounded-full" /> : null}
-                <span className="w-5 text-caption tabular-nums">{s.index + 1}</span>
-                <span className={cn('min-w-0 flex-1 truncate text-body', isCurrent && 'font-medium')}>{pick(s.title)}</span>
-                <span className="text-caption tabular-nums">{formatClock(s.startMs)}</span>
-              </button>
-            </li>
-          )
-        })}
-      </ol>
-    </section>
   )
 }

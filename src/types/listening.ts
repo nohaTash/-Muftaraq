@@ -1,6 +1,6 @@
 /** Listening data (spec ch.10 "Listening"). All timestamps are UTC ISO strings; durations in ms. */
 
-export type ListeningMode = 'free' // 'interactive' arrives with branching (Phase 03)
+export type ListeningMode = 'free' | 'interactive'
 
 export interface ListeningSession {
   id: string
@@ -22,6 +22,8 @@ export interface ListeningInterval {
   /** Wall-clock time spent playing (differs from media time when speed ≠ 1). */
   wallMs: number
   recordedAt: string
+  /** Absent for an original-episode interval. Branch intervals use their own media clock. */
+  branch?: { forkId: string; optionId: string; clipId: string; assetId: string }
 }
 
 /** Resume point — one per content. */
@@ -32,6 +34,7 @@ export interface PlaybackProgress {
   durationMs: number
   completed: boolean
   updatedAt: string
+  rate?: number
 }
 
 /** Free-plan daily allowance usage. Key = local calendar date (reset timezone is TBD, AUD-06). */
