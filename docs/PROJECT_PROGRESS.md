@@ -1,7 +1,7 @@
 # MUFTARAQ — Project Progress
 
 > Continuity file. Read this first in any new session, then `docs/spec/README_AI.md`.
-> Last updated: 2026-12-13 · Phase 02 includes the editorial App Home (APP-01). Branching remains the next product phase.
+> Last updated: 2026-12-13 · Phase 02 includes the editorial App Home (APP-01) and Content Details (APP-02). Branching remains the next product phase.
 
 ## Phases (Master Specification ch.18)
 
@@ -21,6 +21,24 @@
 | 12 | Demo | Pending |
 
 Screen → phase mapping in `src/data/screens.ts` is **our proposal**; the spec only names module phases.
+
+## Editorial Content Details APP-02 (2026-12-13)
+
+| Region | Status | Data and behavior |
+|---|---|---|
+| Context header, cover, identity and metadata | Functional | The App shell remembers the opening Home URL, including search and category. Direct or missing IDs link back to Home. The hero uses the catalog’s shared cover, description, available metadata and verified media attribution. Original and platform publication dates are separate and display only if present. |
+| Capabilities and playback | Functional with simulated Free plan | Real audio, the active mode, completed or partial progress, quota exhaustion and unavailable recordings are shown according to catalog and player state. The active episode opens in the existing player without resetting it. Replay records a fresh session. Resume matches the immutable version. Supported text records can use the read action when present. |
+| Quick actions and source reference | Functional for the public prototype record | Original source, complete licence attribution and a canonical page link are available. The link excludes tab state, AI drafts and listening data. Saving and related personal knowledge actions depend on Phase 04. |
+| Tabs and Overview | Functional | Three localized, keyboard-operable tabs preserve the loaded player. The Overview separates the catalog description, source attribution and any explicitly attributed editorial or AI overview. |
+| Content segments | Functional | The existing five neutral timed segments have separate bounded and continue-from actions. Bounds survive a manual pause. Chapter coverage uses intervals from the displayed listening session, not the seek position. |
+| Topics, knowledge and branch preview | Integration-ready | Program categories lead to the existing Home filter. Typed view records support source IDs and versions, strength of evidence and an explicit reveal for authored branches. The current catalog has no verified knowledge index or authored branch options. |
+| Related content and journeys | Functional catalog relationships, integration-ready journeys | The shelf labels same-program or shared-category relationships and excludes the current item. Confirmed knowledge or archive links can be supplied later. A shared Journey card can show confirmed episode links when the journey module provides data. |
+| MUFTARAQ AI context | Functional draft handoff, integration-ready answers | Suggested questions are based on the title. APP-06 receives the canonical content ID and version, validates the context and exposes an editable draft. Scope-aware retrieval, submission, answers and commercial usage remain pending. |
+
+The licensed recording and neutral titles are unchanged. Only its verified Arabic language was added as seed metadata. No new transcript, voice, graph, personalised summary, artificial quote, speaker attribution, audio asset or publication date was introduced. Production rights enforcement, consent and retention, durable offline playback, final quota policy and version-aware historical access remain outside the local prototype.
+
+- Verification: `npm test` passed 52 tests. `npm run test:e2e -- --workers=1` passed 28 tests in Edge, including 10 APP-02 cases across 360px and 1280px, plus regression coverage for Home, Player and Studio. Reflow checks at nine widths between 360px and 1440px covered 100% and 200% root text sizing, and nine local screenshots cover the requested languages, themes and content states.
+- `npm run build` passed TypeScript compilation and Vite production bundling. Vite reports a 513 kB main JavaScript chunk, approximately 168 kB gzip. The accessibility work covers keyboard and browser checks. A full WCAG audit remains pending.
 
 ## Editorial Home APP-01 (2026-12-13)
 

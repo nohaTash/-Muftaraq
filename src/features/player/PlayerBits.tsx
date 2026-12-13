@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { ExternalLink, FileAudio } from 'lucide-react'
 import { useLocalized } from '@/hooks/useLocalized'
 import type { MediaLicense } from '@/types/media'
@@ -88,13 +89,16 @@ export function BalanceMeter({ className, editorial = false }: { className?: str
 export function SourceAttribution({ license, className }: { license: MediaLicense; className?: string }) {
   const t = useT()
   const pick = useLocalized()
+  const headingId = useId()
   return (
-    <section aria-labelledby="source-title" className={cn('rounded-md border border-line bg-surface p-4', className)}>
-      <h2 id="source-title" className="flex items-center gap-2 text-small font-semibold text-ink">
+    <section aria-labelledby={headingId} className={cn('rounded-md border border-line bg-surface p-4', className)}>
+      <h2 id={headingId} className="flex items-center gap-2 text-small font-semibold text-ink">
         <FileAudio className="size-4 text-ink-muted" aria-hidden="true" />
         {t('source.title')}
       </h2>
-      <dl className="mt-3 grid gap-x-4 gap-y-2 text-small sm:grid-cols-[auto_1fr]">
+      <dl className="mt-3 grid gap-x-4 gap-y-2 text-small [overflow-wrap:anywhere] md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+        <dt className="text-ink-muted">{t('source.originalTitle')}</dt>
+        <dd className="min-w-0 text-ink" dir="auto">{license.sourceTitle}</dd>
         <dt className="text-ink-muted">{t('source.author')}</dt>
         <dd className="text-ink">{pick(license.author)}</dd>
         <dt className="text-ink-muted">{t('source.license')}</dt>

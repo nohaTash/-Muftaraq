@@ -89,6 +89,7 @@ export const seedContents: Content[] = [
     versionId: 'CC-WMEG-02-v1',
     programId: 'PRG-WMEG',
     type: 'traditional',
+    language: 'ar',
     title: {
       ar: 'الحلقة الثانية مع سيف الدين',
       en: 'Episode 2 with Seif El-Din',

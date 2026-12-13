@@ -71,8 +71,18 @@ export interface Content {
   type: ContentType
   title: Bilingual
   description: Bilingual
+  /** Optional verified source metadata. Language is a BCP 47 tag. */
+  language?: string
+  originalPublishedAt?: string
+  creator?: Bilingual
+  speaker?: Bilingual
+  subject?: Bilingual
+  overview?: { text: Bilingual; origin: 'editorial' | 'ai' }
+  text?: Bilingual
   /** Verified platform publication time, separate from the original source date. */
   platformPublishedAt?: string
+  /** An existing audio asset may be retained in metadata after its playback is restricted. */
+  playbackRestricted?: boolean
   /** null = no authorized audio yet → cannot play. */
   audio: MediaAsset | null
   segments: ContentSegment[]
@@ -81,4 +91,8 @@ export interface Content {
    * 'real' = genuine third-party recording used under its licence — never presented as ours.
    */
   origin: 'fictional' | 'real'
+}
+
+export function canPlayContent(content: Content | undefined): content is Content & { audio: MediaAsset } {
+  return Boolean(content?.audio && !content.playbackRestricted)
 }

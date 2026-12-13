@@ -26,3 +26,11 @@ Export decisions: English implementation prose with Arabic terminology; compact 
 - The low-balance state begins below 15% of the existing 30-minute Free allowance. The UI displays the remaining clock. Device-local dates remain provisional under AUD-06.
 - Episode covers stay attached to catalog IDs. Programs and categories share the related visual family. The open-knowledge hero and journeys artwork are editorial illustrations. They do not depict speakers or serve as content evidence.
 - Recently Added accepts verified `platformPublishedAt` metadata. No dates were added to existing records. Trending and consent-based personalization still depend on eligible aggregate metrics and approved consent policies.
+
+## Provisional APP-02 implementation choices (2026-12-13)
+
+- The details page keeps its tab in `?tab=knowledge` or `?tab=related`. Overview uses the primary URL. The contextual Home link restores the last Home URL within the App shell. Direct entry uses plain Home. This introduces no supporting subroutes under AUD-04.
+- Catalog relationships prioritize the same program, then a documented knowledge or archive link when available, then shared program categories. The current catalog supplies the first and third relationships. No popularity or AI ranking is inferred.
+- The clipboard action copies only the canonical Details URL for the existing public licensed record. It includes no personal state and conveys no new permission. Production rights and authenticated sharing remain under AUD-10.
+- Resume checks the session’s content and version. Segment-only playback stops at the authored endpoint and interval coverage is clipped to the segment. Continue-from is an explicit unbounded seek within the original episode. The five neutral segment titles are preserved pending AUD-08.
+- The available audio’s verified language is Arabic. Original and platform publication dates are independently optional. Year-only and month-only archival dates retain that precision. AI draft context carries the content ID and the exact version without sending the question.

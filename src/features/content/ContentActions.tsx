@@ -7,7 +7,7 @@ import { formatClock } from '@/features/player/listeningMath'
 import { useLocalized } from '@/hooks/useLocalized'
 import { useT } from '@/hooks/useT'
 import { paths } from '@/routes/paths'
-import type { Content } from '@/types/media'
+import { canPlayContent, type Content } from '@/types/media'
 import { cn } from '@/utils/cn'
 
 export function ContentMeta({ content, className }: { content: Content; className?: string }) {
@@ -16,7 +16,7 @@ export function ContentMeta({ content, className }: { content: Content; classNam
     <p className={cn('flex flex-wrap items-center gap-x-2 gap-y-0.5 text-caption text-ink-muted', className)}>
       <span>{t(`content.type.${content.type}`)}</span>
       <span aria-hidden="true">·</span>
-      {content.audio ? <bdi>{formatClock(content.audio.durationMs)}</bdi> : <span>{t('content.audioUnavailable')}</span>}
+      {canPlayContent(content) ? <bdi>{formatClock(content.audio.durationMs)}</bdi> : <span>{t(content.playbackRestricted ? 'details.restricted' : 'content.audioUnavailable')}</span>}
     </p>
   )
 }
@@ -31,7 +31,7 @@ export function ContentPlayButton({ content, appearance = 'label', resume = fals
   const navigate = useNavigate()
   const [pending, setPending] = useState(false)
   const [failed, setFailed] = useState(false)
-  if (!content.audio) return null
+  if (!canPlayContent(content)) return null
 
   const label = t(resume ? 'home.resume' : 'content.play')
   const iconOnly = appearance === 'icon'

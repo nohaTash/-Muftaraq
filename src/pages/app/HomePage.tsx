@@ -1,33 +1,25 @@
-import { useSyncExternalStore } from 'react'
 import { useSearchParams } from 'react-router'
 import { HomeDiscovery } from '@/features/home/HomeDiscovery'
 import { ContinueListening, EditorialShelf, FeaturedContent, HomeIntro, ProgramIndex } from '@/features/home/HomeEditorial'
 import { AssistantEntry, DeferredExploration, ExploreKnowledge, KnowledgeJourneys } from '@/features/home/HomeKnowledge'
 import { recentlyPublished } from '@/features/home/homeCatalog'
 import { useT } from '@/hooks/useT'
+import { useOnline } from '@/hooks/useOnline'
 import { catalogRepository, normalizeCatalogQuery } from '@/services/repositories/catalogRepository'
+import { canPlayContent } from '@/types/media'
 
 const editorialIds = ['EP-001', 'EP-003', 'EP-005']
-
-function subscribeToConnection(callback: () => void) {
-  window.addEventListener('online', callback)
-  window.addEventListener('offline', callback)
-  return () => {
-    window.removeEventListener('online', callback)
-    window.removeEventListener('offline', callback)
-  }
-}
 
 export default function HomePage() {
   const t = useT()
   const [parameters, setParameters] = useSearchParams()
-  const online = useSyncExternalStore(subscribeToConnection, () => navigator.onLine)
+  const online = useOnline()
   const query = parameters.get('q') ?? ''
   const categoryId = catalogRepository.getCategory(parameters.get('category') ?? '')?.id ?? null
   const filtering = Boolean(normalizeCatalogQuery(query) || categoryId)
   const contents = catalogRepository.listContents()
   const programs = catalogRepository.listPrograms()
-  const featured = contents.find((content) => content.audio) ?? contents[0]
+  const featured = contents.find(canPlayContent) ?? contents[0]
   const picks = editorialIds.flatMap((id) => {
     const content = catalogRepository.getContent(id)
     return content && content.id !== featured?.id ? [content] : []

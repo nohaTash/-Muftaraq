@@ -10,7 +10,7 @@ import { useLocalized } from '@/hooks/useLocalized'
 import { useT } from '@/hooks/useT'
 import { paths } from '@/routes/paths'
 import { catalogRepository } from '@/services/repositories/catalogRepository'
-import type { Content, Program } from '@/types/media'
+import { canPlayContent, type Content, type Program } from '@/types/media'
 
 export function HomeIntro() {
   const t = useT()
@@ -70,7 +70,7 @@ export function ContinueListening() {
     .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     .flatMap((item) => {
       const content = catalogRepository.getContent(item.contentId)
-      return content?.audio ? [{ content, progress: item }] : []
+      return canPlayContent(content) ? [{ content, progress: item }] : []
     })
 
   if (!failed && items.length === 0) return null

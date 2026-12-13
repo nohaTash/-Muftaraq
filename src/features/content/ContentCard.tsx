@@ -5,7 +5,7 @@ import { formatClock } from '@/features/player/listeningMath'
 import { catalogRepository } from '@/services/repositories/catalogRepository'
 import { paths } from '@/routes/paths'
 import type { PlaybackProgress } from '@/types/listening'
-import type { Content } from '@/types/media'
+import { canPlayContent, type Content } from '@/types/media'
 import { cn } from '@/utils/cn'
 import { ContentCover } from './ContentCover'
 import { ContentMeta, ContentPlayButton } from './ContentActions'
@@ -22,7 +22,7 @@ export function ContentCard({ content, progress, className }: { content: Content
     <article className={cn('group relative min-w-0', progress && 'grid grid-cols-[minmax(0,7rem)_minmax(0,1fr)] items-center gap-4 rounded-lg border border-line bg-surface p-3 sm:gap-5 sm:p-4', className)}>
       <div className="relative">
         <ContentCover artworkId={content.id} tone={program?.tone} className={cn('w-full rounded-md', progress ? 'aspect-square' : 'aspect-[4/3]')} />
-        {!progress && content.audio ? (
+        {!progress && canPlayContent(content) ? (
           <div className="absolute end-2.5 bottom-2.5">
             <ContentPlayButton content={content} appearance="icon" />
           </div>

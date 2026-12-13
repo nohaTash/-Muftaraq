@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react'
+import { LoadingView } from '@/components/feedback/StateView'
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router'
 import { AppShell } from '@/layouts/app/AppShell'
 import { RootLayout } from '@/layouts/RootLayout'
@@ -23,6 +24,7 @@ const page = (load: () => Promise<{ default: ComponentType }>) => ({
 export const routes: RouteObject[] = [
   {
     element: <RootLayout />,
+    hydrateFallbackElement: <LoadingView />,
     errorElement: <RouteErrorPage />,
     children: [
       { path: paths.root, element: <Navigate to={paths.welcome} replace /> },
@@ -38,7 +40,7 @@ export const routes: RouteObject[] = [
           { path: 'ai', ...page(() => import('@/pages/app/AiPage')) },
           { path: 'knowledge', ...page(() => import('@/pages/app/KnowledgePage')) },
           { path: 'profile', ...page(() => import('@/pages/app/ProfilePage')) },
-          { path: 'content/:contentId', ...page(() => import('@/pages/app/ContentDetailsPage')) },
+          { path: 'content/:contentId?', ...page(() => import('@/pages/app/ContentDetailsPage')) },
           { path: 'player', ...page(() => import('@/pages/app/PlayerPage')) },
           { path: 'summary/:sessionId', ...page(() => import('@/pages/app/SummaryPage')) },
         ],

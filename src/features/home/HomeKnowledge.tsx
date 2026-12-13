@@ -2,6 +2,7 @@ import { ArrowUpRight, GitFork, Route, Sparkles } from 'lucide-react'
 import { Link } from 'react-router'
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { ContentCover } from '@/features/content/ContentCover'
+import { JourneyCard, type JourneyPreview } from '@/features/content/JourneyCard'
 import { formatClock } from '@/features/player/listeningMath'
 import { formatMinutes, useLocalized } from '@/hooks/useLocalized'
 import { useT } from '@/hooks/useT'
@@ -11,16 +12,6 @@ import { usePreferences } from '@/stores/preferencesStore'
 import type { Bilingual, Content } from '@/types/media'
 
 /** Cards accept projections of future modules. They do not create or store product records. */
-interface JourneyPreview {
-  id: string
-  to: string
-  title: Bilingual
-  topic: Bilingual
-  description: Bilingual
-  durationMs: number
-  stationCount?: number
-}
-
 interface DeferredPreview {
   id: string
   content: Content
@@ -69,26 +60,6 @@ export function KnowledgeJourneys({ journeys = [], builderPath }: { journeys?: r
       </div>
       {journeys.length ? <div className="grid gap-4 p-4 md:grid-cols-2">{journeys.map((journey) => <JourneyCard key={journey.id} journey={journey} />)}</div> : null}
     </section>
-  )
-}
-
-function JourneyCard({ journey }: { journey: JourneyPreview }) {
-  const t = useT()
-  const pick = useLocalized()
-  const locale = usePreferences((s) => s.locale)
-  return (
-    <article className="relative grid grid-cols-[5rem_minmax(0,1fr)] items-start gap-4 rounded-md bg-surface p-3">
-      <ContentCover artworkId={journey.id} className="aspect-square rounded-sm" />
-      <div>
-        <p className="text-caption text-accent-ink">{pick(journey.topic)}</p>
-        <h3 className="mt-1 text-h4 text-ink"><Link to={journey.to} className="after:absolute after:inset-0 hover:underline">{pick(journey.title)}</Link></h3>
-        <p className="mt-1 text-small text-ink-muted">{pick(journey.description)}</p>
-        <p className="mt-2 text-caption text-ink-muted">
-          {formatMinutes(journey.durationMs, locale)}
-          {journey.stationCount !== undefined ? ` · ${t('home.journeyStations')} ${new Intl.NumberFormat(locale).format(journey.stationCount)}` : null}
-        </p>
-      </div>
-    </article>
   )
 }
 

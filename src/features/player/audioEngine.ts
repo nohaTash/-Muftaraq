@@ -1,6 +1,6 @@
 import { catalogRepository } from '@/services/repositories/catalogRepository'
 import { listeningRepository } from '@/services/repositories/listeningRepository'
-import type { Content } from '@/types/media'
+import { canPlayContent, type Content } from '@/types/media'
 import {
   CHECKPOINT_MS,
   FREE_DAILY_ALLOWANCE_MS,
@@ -37,6 +37,7 @@ class AudioEngine {
   private initPromise: Promise<void> | null = null
   private startQueue = Promise.resolve()
   private checkpointQueue = Promise.resolve()
+  private segmentTimer: number | undefined
 
   private set = usePlayer.setState
   private get = usePlayer.getState
@@ -48,28 +49,33 @@ class AudioEngine {
   init() {
     this.initPromise ??= (async () => {
       await this.refreshBalance()
-      const last = (await listeningRepository.listProgress())
+      const candidates = (await listeningRepository.listProgress())
         .filter((p) => !p.completed)
-        .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]
+        .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt))
       window.addEventListener('pagehide', (event) => {
         if (this.audio) this.set({ positionMs: this.mediaMs() })
         if (!event.persisted) this.stopCounting()
         this.saveCheckpoint()
       })
-      const content = last ? catalogRepository.getContent(last.contentId) : undefined
-      if (!last || !content?.audio) return
-      this.content = content
-      const a = this.element()
-      a.src = content.audio.url
-      a.currentTime = last.positionMs / 1000
-      this.set({
-        contentId: content.id,
-        sessionId: last.sessionId,
-        transport: 'paused',
-        pauseReason: 'user',
-        positionMs: last.positionMs,
-        durationMs: last.durationMs,
-      })
+      for (const last of candidates) {
+        const content = catalogRepository.getContent(last.contentId)
+        if (!canPlayContent(content)) continue
+        const session = await listeningRepository.getSession(last.sessionId)
+        if (session?.contentId !== content.id || session.versionId !== content.versionId) continue
+        this.content = content
+        const a = this.element()
+        a.src = content.audio.url
+        a.currentTime = last.positionMs / 1000
+        this.set({
+          contentId: content.id,
+          sessionId: last.sessionId,
+          transport: 'paused',
+          pauseReason: 'user',
+          positionMs: last.positionMs,
+          durationMs: last.durationMs,
+        })
+        break
+      }
     })().catch((error: unknown) => {
       this.initPromise = null
       throw error
@@ -126,7 +132,10 @@ class AudioEngine {
       this.stopCounting()
       this.set({ transport: 'buffering' })
     })
-    a.addEventListener('seeking', () => this.set({ transport: 'seeking' }))
+    a.addEventListener('seeking', () => {
+      this.stopCounting(this.get().positionMs)
+      this.set({ transport: 'seeking' })
+    })
     a.addEventListener('seeked', () => {
       this.set({ positionMs: this.mediaMs() })
       if (!a.paused && a.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) {
@@ -167,21 +176,30 @@ class AudioEngine {
   }
 
   private async loadAndPlay(content: Content, options: { fromStart?: boolean; startAtMs?: number; boundEndMs?: number }) {
-    if (!content.audio) return // no authorized audio → nothing to play (no fake playback)
+    if (!canPlayContent(content)) return
     await this.init()
     const a = this.element()
-    const same = this.content?.id === content.id
-    const { fromStart = same && (a.ended || this.get().transport === 'ended'), startAtMs, boundEndMs = null } = options
+    const same = this.content?.id === content.id && this.content.versionId === content.versionId
+    const { startAtMs, boundEndMs = null } = options
+    const fromStart = options.fromStart || (same && (a.ended || this.get().transport === 'ended'))
 
-    if (same && !fromStart && startAtMs === undefined) {
+    if (same && !fromStart) {
+      if (startAtMs !== undefined && startAtMs !== this.mediaMs()) {
+        this.stopCounting()
+        a.currentTime = startAtMs / 1000
+        this.set({ positionMs: startAtMs })
+      }
       this.set({ boundEndMs })
+      this.scheduleSegmentEnd()
       return this.play()
     }
 
     this.stopCounting()
+    if (this.content) this.set({ positionMs: this.mediaMs() })
+    a.pause()
     await this.checkpoint()
 
-    const progress = await listeningRepository.getProgress(content.id)
+    const progress = await listeningRepository.getProgressForVersion(content.id, content.versionId)
     const resume = !fromStart && progress && !progress.completed
     let sessionId = resume ? progress.sessionId : null
     if (!sessionId) {
@@ -215,7 +233,7 @@ class AudioEngine {
 
   async play() {
     const a = this.audio
-    if (!a || !this.content) return
+    if (!a || !canPlayContent(this.content ?? undefined)) return
     await this.refreshBalance()
     if (this.quotaExhausted()) {
       this.set({ transport: 'paused', pauseReason: 'quota' })
@@ -240,7 +258,7 @@ class AudioEngine {
   toggle() {
     if (!this.audio) return
     if (this.audio.paused) {
-      this.set({ boundEndMs: null })
+      if (this.get().pauseReason === 'segment-end') this.set({ boundEndMs: null })
       const replay = this.audio.ended && this.content
       const result = replay ? this.start(replay, { fromStart: true }) : this.play()
       void result.catch(() => this.set({ transport: 'error' }))
@@ -263,6 +281,7 @@ class AudioEngine {
   setRate(rate: number) {
     this.set({ rate })
     if (this.audio) this.audio.playbackRate = rate
+    this.scheduleSegmentEnd()
   }
 
   // ---------- tracking ----------
@@ -273,6 +292,7 @@ class AudioEngine {
     this.open = { startMs: this.mediaMs(), wallStart: now }
     this.lastTickWall = now
     this.lastCheckpointWall = now
+    this.scheduleSegmentEnd()
   }
 
   /** Adds wall-clock playing time since the last tick to today's usage. */
@@ -286,8 +306,11 @@ class AudioEngine {
 
   /** Stop counting and save the interval that just ended. */
   private stopCounting(endMs = this.mediaMs()) {
+    window.clearTimeout(this.segmentTimer)
     if (!this.open) return
     this.countUsage()
+    const { boundEndMs } = this.get()
+    if (boundEndMs !== null) endMs = Math.min(endMs, boundEndMs)
     const { startMs, wallStart } = this.open
     this.open = null
     const { sessionId, contentId } = this.get()
@@ -305,17 +328,13 @@ class AudioEngine {
 
   private tick() {
     const position = this.mediaMs()
+    if (this.open && this.finishSegmentIfReached(position)) return
     this.set({ positionMs: position })
     if (!this.open) return
     if (localDateKey() !== this.balance.date) {
       void this.refreshBalance().catch(() => this.pause('user'))
     } else this.countUsage()
 
-    const { boundEndMs } = this.get()
-    if (boundEndMs !== null && position >= boundEndMs) {
-      this.pause('segment-end')
-      return
-    }
     if (this.quotaExhausted()) {
       this.pause('quota')
       return
@@ -326,6 +345,26 @@ class AudioEngine {
       this.openInterval()
       this.saveCheckpoint()
     }
+  }
+
+  private scheduleSegmentEnd() {
+    window.clearTimeout(this.segmentTimer)
+    const { boundEndMs, rate } = this.get()
+    if (!this.open || !this.audio || this.audio.paused || boundEndMs === null) return
+    this.segmentTimer = window.setTimeout(() => {
+      if (!this.finishSegmentIfReached(this.mediaMs())) this.scheduleSegmentEnd()
+    }, Math.max(16, (boundEndMs - this.mediaMs()) / rate))
+  }
+
+  private finishSegmentIfReached(position: number) {
+    const a = this.audio
+    const { boundEndMs } = this.get()
+    if (!a || a.paused || boundEndMs === null || position < boundEndMs) return false
+    this.stopCounting(boundEndMs)
+    this.pause('segment-end')
+    this.set({ positionMs: boundEndMs })
+    a.currentTime = boundEndMs / 1000
+    return true
   }
 
   private quotaExhausted() {

@@ -30,9 +30,3 @@ export function useProgressSnapshot() {
   }, [revision, attempt])
   return { progress, failed: failed || writeFailed, retryRead: failed ? () => setAttempt((count) => count + 1) : undefined }
 }
-
-export function useProgress(contentId: string) {
-  const { progress, failed } = useProgressSnapshot()
-  if (failed && !progress) return null
-  return progress?.find((p) => p.contentId === contentId) ?? (progress ? null : undefined)
-}

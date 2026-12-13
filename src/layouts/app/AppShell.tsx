@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { Link, Outlet, useLocation } from 'react-router'
 import { Logo } from '@/components/brand/Logo'
 import { QuickLanguageToggle, QuickThemeToggle } from '@/components/preferences/PreferenceControls'
@@ -18,10 +18,15 @@ import { AppNav } from './AppNav'
  * covers, the player always one tap away.
  */
 export function AppShell() {
-  const { pathname } = useLocation()
+  const { pathname, search, hash } = useLocation()
+  const homeReturn = useRef<string>(paths.app.home)
   const hasContent = usePlayer((s) => s.contentId !== null)
   const showMini = hasContent && pathname !== paths.app.player
   const isHome = pathname === paths.app.home
+
+  useEffect(() => {
+    if (isHome) homeReturn.current = paths.app.home + search + hash
+  }, [isHome, search, hash])
 
   useEffect(() => {
     const refresh = () => void audioEngine.refreshBalance().catch(() => {})
@@ -70,7 +75,7 @@ export function AppShell() {
             : 'pb-[calc(var(--mf-app-tabbar)+env(safe-area-inset-bottom)+2rem)] lg:pb-12',
         )}
       >
-        <Outlet />
+        <Outlet context={homeReturn} />
       </main>
 
       {/* Bottom dock: mini player + (mobile) tab bar */}
