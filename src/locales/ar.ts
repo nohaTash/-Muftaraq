@@ -228,5 +228,11 @@ export const ar = {
   // Home (APP-01)
   'home.continue': 'تابع الاستماع',
   'home.catalog': 'البرامج',
+  'home.search': 'ابحث في الحلقات والبرامج',
+  'home.categories': 'التصنيفات',
+  'home.all': 'الكل',
+  'home.results': 'نتائج البحث',
+  'home.noResults': 'لا توجد حلقات مطابقة',
+  'home.clearSearch': 'مسح البحث',
   'home.empty.continue': 'ما تبدأ الاستماع إليه سيظهر هنا لتكمله لاحقًا.',
 } as const
