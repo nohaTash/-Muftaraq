@@ -1,7 +1,13 @@
 import { PageHeader } from '@/components/layout/PageHeader'
 import type { ReactNode } from 'react'
+import { Link } from 'react-router'
+import { Play } from 'lucide-react'
+import { ContentCover } from '@/features/content/ContentCover'
+import { audioEngine } from '@/features/player/audioEngine'
+import { paths } from '@/routes/paths'
+import { usePreferences } from '@/stores/preferencesStore'
+import { formatMinutes } from '@/hooks/useLocalized'
 import { ContentCard } from '@/features/content/ContentCard'
-import { ContentRow } from '@/features/content/ContentRow'
 import { useAllProgress } from '@/features/content/useProgress'
 import { BalanceMeter } from '@/features/player/PlayerBits'
 import { useLocalized } from '@/hooks/useLocalized'
@@ -35,6 +41,9 @@ export default function HomePage() {
   const pick = useLocalized()
   const progress = useAllProgress()
   const contents = catalogRepository.listContents()
+  const locale = usePreferences((s) => s.locale)
+  const featured = contents.find((content) => content.audio)
+  const featuredProgram = featured && catalogRepository.getProgram(featured.programId)
 
   const inProgress = (progress ?? [])
     .filter((p) => !p.completed && p.positionMs > 0)
@@ -46,11 +55,29 @@ export default function HomePage() {
     })
 
   return (
-    <div className="flex flex-col gap-12">
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-10 pb-6 lg:gap-14">
       <div className="flex flex-wrap items-end justify-between gap-6">
         <PageHeader title={t('screen.APP-01.title')} description={t('screen.APP-01.purpose')} />
         <BalanceMeter className="w-full max-w-xs" />
       </div>
+
+      {featured && featured.audio ? (
+        <section aria-label={pick(featured.title)} className="grid overflow-hidden rounded-2xl bg-elevated md:grid-cols-2">
+          <ContentCover tone={featuredProgram?.tone ?? 'blue'} seed={2} className="aspect-[16/10] w-full md:aspect-auto md:min-h-80" />
+          <div className="flex flex-col justify-center gap-4 p-6 sm:p-8 lg:p-12">
+            <p className="text-caption font-medium text-ink-muted">{featuredProgram ? pick(featuredProgram.title) : t('content.real')}</p>
+            <h2 className="text-3xl font-bold leading-tight text-ink sm:text-4xl">{pick(featured.title)}</h2>
+            <p className="line-clamp-3 text-body text-ink-muted">{pick(featured.description)}</p>
+            <p className="text-caption text-ink-muted">{formatMinutes(featured.audio.durationMs, locale)} · {t('content.real')}</p>
+            <div className="flex flex-wrap items-center gap-4">
+              <button type="button" onClick={() => void audioEngine.start(featured)} className="pressable inline-flex min-h-11 items-center gap-2 rounded-full bg-ink px-6 py-3 font-medium text-canvas">
+                <Play className="size-4" fill="currentColor" aria-hidden="true" />{t('content.play')}
+              </button>
+              <Link to={paths.app.content(featured.id)} className="inline-flex min-h-11 items-center rounded-md px-3 text-body font-medium text-ink underline underline-offset-4">{t('content.about')}</Link>
+            </div>
+          </div>
+        </section>
+      ) : null}
 
       {inProgress.length > 0 ? (
         <Shelf title={t('home.continue')}>
@@ -64,20 +91,20 @@ export default function HomePage() {
         <h2 id="programs-title" className="text-h3 text-ink">
           {t('home.catalog')}
         </h2>
-        <div className="mt-4 grid gap-x-8 gap-y-8 md:grid-cols-2 xl:grid-cols-3">
+        <div className="mt-6 flex flex-col gap-10">
           {catalogRepository.listPrograms().map((program) => (
             <div key={program.id}>
-              <h3 className="flex items-center gap-2.5 border-b border-line pb-2 text-h4 text-ink">
+              <h3 className="flex items-center gap-2.5 border-b border-line pb-3 text-h4 text-ink">
                 <span aria-hidden="true" className={cn('size-2 rounded-full', toneDot[program.tone])} />
                 {pick(program.title)}
               </h3>
-              <ul className="mt-2 flex flex-col">
+              <div className="mt-5 flex snap-x gap-5 overflow-x-auto pb-3">
                 {contents
                   .filter((c) => c.programId === program.id)
                   .map((c) => (
-                    <ContentRow key={c.id} content={c} />
+                    <ContentCard key={c.id} content={c} />
                   ))}
-              </ul>
+              </div>
             </div>
           ))}
         </div>
