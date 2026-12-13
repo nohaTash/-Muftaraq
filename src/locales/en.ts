@@ -209,5 +209,11 @@ export const en: Dictionary = {
 
   'home.continue': 'Continue listening',
   'home.catalog': 'Programs',
+  'home.search': 'Search episodes and programs',
+  'home.categories': 'Categories',
+  'home.all': 'All',
+  'home.results': 'Search results',
+  'home.noResults': 'No matching episodes',
+  'home.clearSearch': 'Clear search',
   'home.empty.continue': 'What you start listening to will appear here so you can finish it later.',
 }
