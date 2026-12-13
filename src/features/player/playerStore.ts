@@ -17,7 +17,10 @@ export interface PlayerState {
   durationMs: number
   rate: number
   /** Today's free-plan usage, including not-yet-saved time. */
-  usedTodayMs: number
+  usedTodayMs: number | null
+  balanceUnavailable: boolean
+  progressRevision: number
+  progressUnavailable: boolean
   /** Set when playback must stop at a segment's end (bounded segment playback, APP-02). */
   boundEndMs: number | null
 }
@@ -34,6 +37,9 @@ export const usePlayer = create<PlayerState>()(() => ({
   positionMs: 0,
   durationMs: 0,
   rate: 1,
-  usedTodayMs: 0,
+  usedTodayMs: null,
+  balanceUnavailable: false,
+  progressRevision: 0,
+  progressUnavailable: false,
   boundEndMs: null,
 }))

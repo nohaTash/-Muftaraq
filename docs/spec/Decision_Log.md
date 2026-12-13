@@ -18,3 +18,11 @@ Open / TBD:
 - AUD-13 Earlier detailed screen specifications not all available verbatim; reconstructed baseline is not full historical transcript. Exact supporting screen layouts, fields and acceptance cases require confirmation.
 
 Export decisions: English implementation prose with Arabic terminology; compact consolidated screen format; CSV traceability at feature level. These are editorial choices, not newly approved product requirements. Do not silently fill TBD items.
+
+## Provisional APP-01 implementation choices (2026-12-13)
+
+- The hero uses the first playable catalog record and falls back to the first catalog record with availability information. Editor’s picks are an explicit selection across learning, technology and media. The category filter uses the program’s existing category assignments.
+- Home search uses `q` and `category` in the existing `/app/home` URL. Suggested AI questions use `draft` on `/app/ai`, with edits kept in the open page. Supporting routes remain subject to AUD-04.
+- The low-balance state begins below 15% of the existing 30-minute Free allowance. The UI displays the remaining clock. Device-local dates remain provisional under AUD-06.
+- Episode covers stay attached to catalog IDs. Programs and categories share the related visual family. The open-knowledge hero and journeys artwork are editorial illustrations. They do not depict speakers or serve as content evidence.
+- Recently Added accepts verified `platformPublishedAt` metadata. No dates were added to existing records. Trending and consent-based personalization still depend on eligible aggregate metrics and approved consent policies.

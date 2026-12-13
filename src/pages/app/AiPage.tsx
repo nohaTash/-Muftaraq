@@ -1,6 +1,20 @@
+import { useSearchParams } from 'react-router'
 import { ScreenScaffold } from '@/components/layout/ScreenScaffold'
+import { useT } from '@/hooks/useT'
 
-/** Muftaraq AI (APP-06): assistant + agent (simulated provider). */
 export default function AiPage() {
-  return <ScreenScaffold screenId="APP-06" />
+  const t = useT()
+  const [parameters] = useSearchParams()
+  const draft = parameters.get('draft')?.trim().slice(0, 600)
+  return (
+    <ScreenScaffold screenId="APP-06">
+      {draft ? (
+        <section className="max-w-2xl rounded-md border border-line bg-surface p-5">
+          <label htmlFor="ai-draft" className="block text-h4 text-ink">{t('ai.draft.label')}</label>
+          <textarea key={draft} id="ai-draft" dir="auto" aria-describedby="ai-draft-status" defaultValue={draft} rows={3} maxLength={600} className="mt-2 w-full resize-y rounded-sm border border-line-strong bg-canvas p-3 text-body-lg text-ink" />
+          <p id="ai-draft-status" className="mt-2 text-small text-ink-muted">{t('ai.draft.status')}</p>
+        </section>
+      ) : null}
+    </ScreenScaffold>
+  )
 }

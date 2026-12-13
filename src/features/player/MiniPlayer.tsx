@@ -38,7 +38,7 @@ export function MiniPlayer() {
         aria-label={`${t('player.open')}: ${pick(content.title)}`}
         className="flex min-w-0 flex-1 items-center gap-3 rounded-md"
       >
-        <ContentCover tone={program?.tone ?? 'blue'} seed={Number(content.id.slice(-1))} className="size-11 shrink-0 rounded-sm" />
+        <ContentCover tone={program?.tone} artworkId={content.id} className="size-11 shrink-0 rounded-sm" />
         <span className="min-w-0">
           <span className="block truncate text-body font-medium text-ink">{pick(content.title)}</span>
           <span className="block truncate text-caption text-ink-muted">

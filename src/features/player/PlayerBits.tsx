@@ -1,12 +1,11 @@
 import { ExternalLink, FileAudio } from 'lucide-react'
-import { formatMinutes, useLocalized } from '@/hooks/useLocalized'
+import { useLocalized } from '@/hooks/useLocalized'
 import type { MediaLicense } from '@/types/media'
 import { useT } from '@/hooks/useT'
 import type { TranslationKey } from '@/locales/types'
 import { catalogRepository } from '@/services/repositories/catalogRepository'
-import { usePreferences } from '@/stores/preferencesStore'
 import { cn } from '@/utils/cn'
-import { FREE_DAILY_ALLOWANCE_MS, remainingAllowanceMs } from './listeningMath'
+import { FREE_DAILY_ALLOWANCE_MS, formatClock, remainingAllowanceMs } from './listeningMath'
 import { usePlayer } from './playerStore'
 
 /** The content currently loaded in the global player, or undefined. */
@@ -48,29 +47,36 @@ export function PlayerStatusNote({ className }: { className?: string }) {
 }
 
 /** Remaining free listening today, as a thin meter. */
-export function BalanceMeter({ className }: { className?: string }) {
+export function BalanceMeter({ className, editorial = false }: { className?: string; editorial?: boolean }) {
   const t = useT()
-  const locale = usePreferences((s) => s.locale)
   const used = usePlayer((s) => s.usedTodayMs)
+  const unavailable = usePlayer((s) => s.balanceUnavailable)
+  if (used === null) {
+    return <p role="status" className={cn('text-small text-ink-muted', className)}>{t(unavailable ? 'player.balance.unavailable' : 'state.loading')}</p>
+  }
   const left = remainingAllowanceMs(used)
   const pct = (left / FREE_DAILY_ALLOWANCE_MS) * 100
+  const time = formatClock(Math.ceil(left / 1000) * 1000)
+  const state = unavailable ? 'player.balance.unavailable' : left === 0 ? 'player.state.quota' : pct < 15 ? 'player.balance.low' : null
   return (
     <div className={className}>
-      <div className="flex items-baseline justify-between gap-3 text-small">
-        <span className="text-ink-muted">{t('player.balance')}</span>
-        <span className="font-medium text-ink tabular-nums">{formatMinutes(left, locale)}</span>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-small">
+        <span className="font-medium text-ink-muted">{t('player.balance')}</span>
+        <bdi className={cn('font-semibold text-ink tabular-nums', editorial && 'text-h3')}>{time}</bdi>
       </div>
       <div
-        className="mt-1.5 h-1 overflow-hidden rounded-full bg-elevated"
+        className="mt-2 h-1.5 overflow-hidden rounded-full bg-elevated"
         role="meter"
         aria-label={t('player.balance')}
         aria-valuemin={0}
-        aria-valuemax={FREE_DAILY_ALLOWANCE_MS / 60_000}
-        aria-valuenow={Math.ceil(left / 60_000)}
+        aria-valuemax={FREE_DAILY_ALLOWANCE_MS / 1000}
+        aria-valuenow={Math.ceil(left / 1000)}
+        aria-valuetext={time}
       >
-        <div className={cn('h-full rounded-full', pct < 15 ? 'bg-warning' : 'bg-success')} style={{ width: `${pct}%` }} />
+        <div className={cn('h-full rounded-full', pct < 15 ? 'bg-warning' : editorial ? 'bg-accent' : 'bg-success')} style={{ width: `${pct}%` }} />
       </div>
-      <p className="mt-1 text-caption text-ink-muted">{t('player.balance.plan')}</p>
+      <p className="mt-2 text-caption text-ink-muted">{t('player.balance.plan')}</p>
+      {editorial && state ? <p role="status" className="mt-2 text-small text-warning-ink">{t(state)}</p> : null}
     </div>
   )
 }

@@ -9,6 +9,10 @@ import {
 } from './listeningMath'
 import { usePlayer, type PauseReason } from './playerStore'
 
+function newBalance(date = localDateKey()) {
+  return { date, pendingMs: 0, savingMs: 0, savedMs: 0, ready: false }
+}
+
 /**
  * The ONE audio instance of the app (spec SM-01 / AT-01) — a plain HTML <audio>
  * element created once and kept outside React, so navigating between pages never
@@ -28,10 +32,11 @@ class AudioEngine {
   private open: { startMs: number; wallStart: number } | null = null
   private lastTickWall = 0
   private lastCheckpointWall = 0
-  private pendingUsageMs = 0
-  private persistedUsageMs = 0
-  private balanceDate = localDateKey()
+  private balance = newBalance()
+  private balanceRead: Promise<void> | null = null
   private initPromise: Promise<void> | null = null
+  private startQueue = Promise.resolve()
+  private checkpointQueue = Promise.resolve()
 
   private set = usePlayer.setState
   private get = usePlayer.getState
@@ -42,15 +47,15 @@ class AudioEngine {
    */
   init() {
     this.initPromise ??= (async () => {
-      const balance = await listeningRepository.getBalance(this.balanceDate)
-      this.persistedUsageMs = balance.usedMs
-      this.set({ usedTodayMs: balance.usedMs })
-      window.addEventListener('pagehide', () => void this.checkpoint())
-
-      if (this.content) return
+      await this.refreshBalance()
       const last = (await listeningRepository.listProgress())
         .filter((p) => !p.completed)
         .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]
+      window.addEventListener('pagehide', (event) => {
+        if (this.audio) this.set({ positionMs: this.mediaMs() })
+        if (!event.persisted) this.stopCounting()
+        this.saveCheckpoint()
+      })
       const content = last ? catalogRepository.getContent(last.contentId) : undefined
       if (!last || !content?.audio) return
       this.content = content
@@ -65,8 +70,38 @@ class AudioEngine {
         positionMs: last.positionMs,
         durationMs: last.durationMs,
       })
-    })()
+    })().catch((error: unknown) => {
+      this.initPromise = null
+      throw error
+    })
     return this.initPromise
+  }
+
+  refreshBalance() {
+    const date = localDateKey()
+    if (this.balance.date !== date) {
+      if (this.open) this.countUsage()
+      void this.flushUsage().catch(() => this.set({ balanceUnavailable: true }))
+      this.balance = newBalance(date)
+      this.balanceRead = null
+      this.set({ usedTodayMs: null, balanceUnavailable: false })
+    }
+    const balance = this.balance
+    this.balanceRead ??= listeningRepository.getBalance(date).then(({ usedMs }) => {
+      balance.savedMs = usedMs
+      balance.ready = true
+      if (this.balance !== balance) return
+      this.set({ balanceUnavailable: false })
+      this.showBalance()
+      if (this.quotaExhausted()) this.pause('quota')
+    }).catch((error: unknown) => {
+      if (this.balance === balance) {
+        this.balanceRead = null
+        this.set({ usedTodayMs: null, balanceUnavailable: true })
+      }
+      throw error
+    })
+    return this.balanceRead
   }
 
   private element() {
@@ -84,8 +119,8 @@ class AudioEngine {
       if (a.ended) return
       this.stopCounting()
       // A pause from outside our controls (e.g. headset button) counts as a user pause.
-      this.set({ transport: 'paused', pauseReason: this.get().pauseReason ?? 'user' })
-      void this.checkpoint()
+      this.set({ transport: 'paused', pauseReason: this.get().pauseReason ?? 'user', positionMs: this.mediaMs() })
+      this.saveCheckpoint()
     })
     a.addEventListener('waiting', () => {
       this.stopCounting()
@@ -94,16 +129,16 @@ class AudioEngine {
     a.addEventListener('seeking', () => this.set({ transport: 'seeking' }))
     a.addEventListener('seeked', () => {
       this.set({ positionMs: this.mediaMs() })
-      if (!a.paused) {
+      if (!a.paused && a.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) {
         this.openInterval()
         this.set({ transport: 'playing' })
-      } else this.set({ transport: 'paused' })
+      } else this.set({ transport: a.paused ? 'paused' : 'buffering' })
     })
     a.addEventListener('timeupdate', () => this.tick())
     a.addEventListener('ended', () => {
       this.stopCounting(this.get().durationMs)
       this.set({ transport: 'ended', positionMs: this.get().durationMs })
-      void this.checkpoint(true)
+      this.saveCheckpoint()
     })
     a.addEventListener('error', () => {
       this.stopCounting()
@@ -125,12 +160,18 @@ class AudioEngine {
    * - fromStart: a NEW session from 0 (spec: "replay new session")
    * - startAtMs/boundEndMs: bounded segment playback from Content Details
    */
-  async start(content: Content, options: { fromStart?: boolean; startAtMs?: number; boundEndMs?: number } = {}) {
+  start(content: Content, options: { fromStart?: boolean; startAtMs?: number; boundEndMs?: number } = {}) {
+    const start = this.startQueue.then(() => this.loadAndPlay(content, options))
+    this.startQueue = start.catch(() => {})
+    return start
+  }
+
+  private async loadAndPlay(content: Content, options: { fromStart?: boolean; startAtMs?: number; boundEndMs?: number }) {
     if (!content.audio) return // no authorized audio → nothing to play (no fake playback)
     await this.init()
     const a = this.element()
     const same = this.content?.id === content.id
-    const { fromStart = false, startAtMs, boundEndMs = null } = options
+    const { fromStart = same && (a.ended || this.get().transport === 'ended'), startAtMs, boundEndMs = null } = options
 
     if (same && !fromStart && startAtMs === undefined) {
       this.set({ boundEndMs })
@@ -175,6 +216,7 @@ class AudioEngine {
   async play() {
     const a = this.audio
     if (!a || !this.content) return
+    await this.refreshBalance()
     if (this.quotaExhausted()) {
       this.set({ transport: 'paused', pauseReason: 'quota' })
       return
@@ -199,7 +241,9 @@ class AudioEngine {
     if (!this.audio) return
     if (this.audio.paused) {
       this.set({ boundEndMs: null })
-      void this.play()
+      const replay = this.audio.ended && this.content
+      const result = replay ? this.start(replay, { fromStart: true }) : this.play()
+      void result.catch(() => this.set({ transport: 'error' }))
     } else this.pause('user')
   }
 
@@ -224,6 +268,7 @@ class AudioEngine {
   // ---------- tracking ----------
 
   private openInterval() {
+    if (this.open) return
     const now = performance.now()
     this.open = { startMs: this.mediaMs(), wallStart: now }
     this.lastTickWall = now
@@ -234,9 +279,9 @@ class AudioEngine {
   private countUsage() {
     if (!this.open) return
     const now = performance.now()
-    this.pendingUsageMs += now - this.lastTickWall
+    this.balance.pendingMs += now - this.lastTickWall
     this.lastTickWall = now
-    this.set({ usedTodayMs: Math.round(this.persistedUsageMs + this.pendingUsageMs) })
+    this.showBalance()
   }
 
   /** Stop counting and save the interval that just ended. */
@@ -254,7 +299,7 @@ class AudioEngine {
         endMs,
         wallMs: Math.round(performance.now() - wallStart),
         recordedAt: new Date().toISOString(),
-      })
+      }).catch(() => this.set({ progressUnavailable: true }))
     }
   }
 
@@ -262,7 +307,9 @@ class AudioEngine {
     const position = this.mediaMs()
     this.set({ positionMs: position })
     if (!this.open) return
-    this.countUsage()
+    if (localDateKey() !== this.balance.date) {
+      void this.refreshBalance().catch(() => this.pause('user'))
+    } else this.countUsage()
 
     const { boundEndMs } = this.get()
     if (boundEndMs !== null && position >= boundEndMs) {
@@ -277,43 +324,62 @@ class AudioEngine {
       // Split the interval so at most ~5 s is lost if the tab closes.
       this.stopCounting(position)
       this.openInterval()
-      void this.checkpoint()
+      this.saveCheckpoint()
     }
   }
 
   private quotaExhausted() {
-    this.rollDateIfNeeded()
-    return this.persistedUsageMs + this.pendingUsageMs >= FREE_DAILY_ALLOWANCE_MS
+    return this.balance.ready && this.totalUsage() >= FREE_DAILY_ALLOWANCE_MS
   }
 
-  private rollDateIfNeeded() {
-    const today = localDateKey()
-    if (today === this.balanceDate) return
-    void this.flushUsage()
-    this.balanceDate = today
-    this.persistedUsageMs = 0
-    this.set({ usedTodayMs: Math.round(this.pendingUsageMs) })
+  private totalUsage() {
+    const { savedMs, savingMs, pendingMs } = this.balance
+    return savedMs + savingMs + pendingMs
   }
 
-  private async flushUsage() {
-    const ms = Math.round(this.pendingUsageMs)
+  private showBalance() {
+    if (this.balance.ready) this.set({ usedTodayMs: Math.round(this.totalUsage()) })
+  }
+
+  private async flushUsage(balance = this.balance) {
+    const ms = Math.round(balance.pendingMs)
     if (ms <= 0) return
-    this.pendingUsageMs -= ms
-    const saved = await listeningRepository.addUsage(this.balanceDate, ms)
-    this.persistedUsageMs = saved.usedMs
+    balance.pendingMs -= ms
+    balance.savingMs += ms
+    try {
+      const saved = await listeningRepository.addUsage(balance.date, ms)
+      balance.savedMs = saved.usedMs
+    } catch (error) {
+      balance.pendingMs += ms
+      throw error
+    } finally {
+      balance.savingMs -= ms
+      if (this.balance === balance) this.showBalance()
+    }
+  }
+
+  private saveCheckpoint() {
+    void this.checkpoint().catch(() => this.set({ progressUnavailable: true }))
   }
 
   /** Saves resume position and usage. `completed` marks the session finished. */
-  private async checkpoint(completed = false) {
-    const { contentId, sessionId, positionMs, durationMs } = this.get()
-    await this.flushUsage()
-    if (!contentId || !sessionId) return
-    const now = new Date().toISOString()
-    await listeningRepository.saveProgress({ contentId, sessionId, positionMs, durationMs, completed, updatedAt: now })
-    if (completed) {
-      const session = await listeningRepository.getSession(sessionId)
-      if (session) await listeningRepository.saveSession({ ...session, completedAt: now })
-    }
+  private checkpoint() {
+    const { contentId, sessionId, positionMs, durationMs, transport } = this.get()
+    const balance = this.balance
+    const completed = transport === 'ended'
+    const updatedAt = new Date().toISOString()
+    const save = this.checkpointQueue.then(async () => {
+      await this.flushUsage(balance)
+      if (!contentId || !sessionId) return
+      await listeningRepository.saveProgress({ contentId, sessionId, positionMs, durationMs, completed, updatedAt })
+      this.set((state) => ({ progressRevision: state.progressRevision + 1, progressUnavailable: false }))
+      if (completed) {
+        const session = await listeningRepository.getSession(sessionId)
+        if (session) await listeningRepository.saveSession({ ...session, completedAt: updatedAt })
+      }
+    })
+    this.checkpointQueue = save.catch(() => {})
+    return save
   }
 }
 

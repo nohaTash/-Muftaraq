@@ -71,6 +71,8 @@ export interface Content {
   type: ContentType
   title: Bilingual
   description: Bilingual
+  /** Verified platform publication time, separate from the original source date. */
+  platformPublishedAt?: string
   /** null = no authorized audio yet → cannot play. */
   audio: MediaAsset | null
   segments: ContentSegment[]

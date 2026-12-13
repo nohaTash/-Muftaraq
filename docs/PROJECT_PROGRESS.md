@@ -1,7 +1,7 @@
 # MUFTARAQ — Project Progress
 
 > Continuity file. Read this first in any new session, then `docs/spec/README_AI.md`.
-> Last updated: 2026-12-05 · Current phase: **02 Player — complete on real CC-licensed audio, awaiting review**
+> Last updated: 2026-12-13 · Phase 02 includes the editorial App Home (APP-01). Branching remains the next product phase.
 
 ## Phases (Master Specification ch.18)
 
@@ -21,6 +21,28 @@
 | 12 | Demo | Pending |
 
 Screen → phase mapping in `src/data/screens.ts` is **our proposal**; the spec only names module phases.
+
+## Editorial Home APP-01 (2026-12-13)
+
+| Section | Status | Data and behavior |
+|---|---|---|
+| App header | Functional profile entry, integration-ready notifications | Home reuses the App shell and shows the notifications availability on demand. The notification service and unread counts are pending. |
+| Search and categories | Functional | The existing catalog supports Arabic and English keyword search across titles, episode descriptions and program names. It strips Arabic diacritics and tatweel. Category and query parameters survive normal back navigation. Voice and semantic retrieval remain separate work. |
+| Balance and hero | Functional with simulated plan | Home shows actual remaining seconds, quota warnings and the prototype Free plan. The first playable catalog item is featured consistently. Playback uses the global engine and the source and details actions stay visible. |
+| Continue Listening | Functional | The shelf uses committed IndexedDB progress, preserves position and session on resume, and excludes completed and unplayable content. New listeners have no history shelf. The engine reloads persisted balance on a client date change. |
+| Editor’s picks and program index | Functional editorial selection | The shelf uses three selected catalog IDs. The index groups available catalog records by program. Personalization requires consent and a recommendation source. |
+| Deferred exploration | Integration-ready | The component accepts a deferred item and its independently tracked options when Branching provides them. The current page explains availability. |
+| Knowledge journeys | Integration-ready | The section displays the planned duration choices. It can link with a duration when a builder route exists and display journeys when the module supplies them. |
+| Explore knowledge | Integration-ready | The Explore route is reachable. Indexed concepts, ideas, verified quotes and relationships require record-level sources before appearing on Home. |
+| Trending | Production/data TBD | Trending remains hidden until eligible engagement metrics support ranking. The compact content row can display a real rank when supplied. |
+| Recently added | Integration-ready | `platformPublishedAt` is optional and separate from original source dates. The current catalog has no platform publication dates. The section explains that state and will order dated records when available. |
+| MUFTARAQ AI | Functional draft handoff, integration-ready assistant | Suggestions open as editable drafts on APP-06. Chat, answers, voice, agent execution and AI usage remain pending. |
+| Artwork and layout | Functional | Eight original ImageGen illustrations are stored as optimized local WebP files. Stable content IDs link artwork across Home, Details and Player. Program/category art reuses the appropriate topic family. New IDs and missing images fall back to procedural artwork. |
+
+The Free quota still uses the device calendar. Account-based quota, durable cross-device history, rights checks beyond the seeded licensed asset, and the production commercial model remain open. See the Decision Log and pending phases below.
+
+- Verification: `npm test` passed 46 tests, including catalog discovery and published dates. `npm run test:e2e -- --workers=1` passed 18 tests in Edge, covering Home at 360px and 1280px, saved progress, quota rollover, replay, Details, Player, and Studio navigation.
+- `npm run build` passed TypeScript compilation and the Vite production build. Vite reports a main JavaScript chunk of approximately 503 kB (165 kB gzip).
 
 ## Phase 01 — what is done
 
@@ -140,7 +162,6 @@ Deferred to their phase: React Flow (graphs), Recharts (analytics), idb/IndexedD
 | ASSUME | Program → workspace ownership (Afaq→WS-001, others→WS-002) is our assumption | Confirm |
 | SKILLS | emil-design-eng references a missing `choreograph` skill | Minor |
 | AUD-09 | Logo only as raster from a PDF (JPEG-ish edges), no SVG, no light version | Visual quality; dark-mode wordmark |
-| ENV | Git not installed — no version control yet | Risk of losing work; recommend installing Git |
 | SKILLS | ui-ux-pro-max / vercel skills missing support files | Reduced guidance depth |
 | AUD-02/13 | Per-control copy and exact supporting layouts unavailable | Copy is ours, flagged as provisional |
 | — | Main JS bundle 461 kB (152 kB gzip), mostly motion + router | Review in Phase 11 |

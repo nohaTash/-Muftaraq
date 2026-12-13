@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { CircleCheck, Play, RotateCcw, SearchX } from 'lucide-react'
 import { StateView } from '@/components/feedback/StateView'
@@ -43,13 +44,19 @@ function Details({ content }: { content: Content }) {
   const locale = usePreferences((s) => s.locale)
   const navigate = useNavigate()
   const progress = useProgress(content.id)
+  const [playFailed, setPlayFailed] = useState(false)
   const program = catalogRepository.getProgram(content.programId)
   const playable = content.audio !== null
   const canResume = progress && !progress.completed && progress.positionMs > 0
 
   const start = async (options?: Parameters<typeof audioEngine.start>[1]) => {
-    await audioEngine.start(content, options)
-    navigate(paths.app.player)
+    setPlayFailed(false)
+    try {
+      await audioEngine.start(content, options)
+      navigate(paths.app.player)
+    } catch {
+      setPlayFailed(true)
+    }
   }
 
   return (
@@ -57,7 +64,7 @@ function Details({ content }: { content: Content }) {
       <header className="flex flex-col gap-6 sm:flex-row sm:items-end">
         <ContentCover
           tone={program?.tone ?? 'blue'}
-          seed={Number(content.id.slice(-1))}
+          artworkId={content.id}
           className="aspect-square w-40 shrink-0 rounded-xl shadow-md sm:w-52"
         />
         <div className="min-w-0">
@@ -102,6 +109,7 @@ function Details({ content }: { content: Content }) {
               </span>
             ) : null}
           </div>
+          {playFailed ? <p role="alert" className="mt-2 text-small text-error-ink">{t('home.playUnavailable')}</p> : null}
         </div>
       </header>
 

@@ -67,7 +67,7 @@ function LoadedPlayer({ content }: { content: Content }) {
         <div className="lg:flex lg:items-end lg:gap-8">
           <ContentCover
             tone={program?.tone ?? 'blue'}
-            seed={Number(content.id.slice(-1))}
+            artworkId={content.id}
             className="aspect-square w-full rounded-xl shadow-md lg:w-72 lg:shrink-0"
           />
           <div className="mt-6 min-w-0 lg:mt-0">
