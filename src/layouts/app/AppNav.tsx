@@ -50,7 +50,7 @@ export function AppNav({ layout }: AppNavProps) {
                     )}
                   />
                   <Icon className="size-6" strokeWidth={isActive ? 2 : 1.75} aria-hidden="true" />
-                  <span className="max-w-full truncate">{t(labelKey)}</span>
+                  <span className="line-clamp-2 max-w-full text-center leading-tight">{t(labelKey)}</span>
                 </>
               )}
             </NavLink>

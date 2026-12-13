@@ -11,6 +11,7 @@ import { usePlayer } from './playerStore'
 export function PlayPauseButton({ size }: { size: 'md' | 'lg' }) {
   const t = useT()
   const transport = usePlayer((s) => s.transport)
+  const pending = usePlayer((s) => s.branch.pending)
   const playing = transport === 'playing' || transport === 'buffering' || transport === 'seeking'
   const busy = transport === 'loading' || transport === 'buffering'
   const Icon = busy ? LoaderCircle : playing ? Pause : Play
@@ -19,9 +20,10 @@ export function PlayPauseButton({ size }: { size: 'md' | 'lg' }) {
     <button
       type="button"
       onClick={() => audioEngine.toggle()}
-      aria-label={playing ? t('player.pause') : t('player.play')}
+      disabled={Boolean(pending)}
+      aria-label={pending ? t('branch.pending') : playing ? t('player.pause') : t('player.play')}
       className={cn(
-        'pressable flex shrink-0 items-center justify-center rounded-full bg-ink text-canvas hover:opacity-90',
+        'pressable flex shrink-0 items-center justify-center rounded-full bg-ink text-canvas hover:opacity-90 disabled:opacity-55',
         size === 'lg' ? 'size-16 [&_svg]:size-7' : 'size-11 [&_svg]:size-5',
       )}
     >

@@ -1,49 +1,28 @@
 import { Link } from 'react-router'
-import { Play } from 'lucide-react'
-import { formatMinutes, useLocalized } from '@/hooks/useLocalized'
-import { useT } from '@/hooks/useT'
-import { audioEngine } from '@/features/player/audioEngine'
-import { usePlayer } from '@/features/player/playerStore'
+import { useLocalized } from '@/hooks/useLocalized'
 import { catalogRepository } from '@/services/repositories/catalogRepository'
 import { paths } from '@/routes/paths'
-import { usePreferences } from '@/stores/preferencesStore'
 import type { Content } from '@/types/media'
-import { cn } from '@/utils/cn'
+import { ContentMeta, ContentPlayButton } from './ContentActions'
 import { ContentCover } from './ContentCover'
 
-/** Compact list row: the row opens Details, the round button quick-plays. */
-export function ContentRow({ content }: { content: Content }) {
-  const t = useT()
+/** Compact detail row. A rank is supplied only when the data source has a real ranking. */
+export function ContentRow({ content, rank, showProgram = true }: { content: Content; rank?: number; showProgram?: boolean }) {
   const pick = useLocalized()
-  const locale = usePreferences((s) => s.locale)
-  const isCurrent = usePlayer((s) => s.contentId === content.id)
   const program = catalogRepository.getProgram(content.programId)
 
   return (
-    <li className="group relative flex items-center gap-3 rounded-md p-2 hover:bg-elevated">
-      <ContentCover tone={program?.tone ?? 'blue'} seed={Number(content.id.slice(-1))} className="size-14 shrink-0 rounded-sm" />
+    <li className="group relative flex min-h-16 items-center gap-3 py-2.5">
+      {rank !== undefined ? <bdi className="w-7 text-h4 text-ink-muted">{rank}</bdi> : null}
+      <ContentCover artworkId={content.id} tone={program?.tone} className="size-12 shrink-0 rounded-sm" />
       <div className="min-w-0 flex-1">
-        <Link
-          to={paths.app.content(content.id)}
-          className={cn('block truncate text-body font-medium after:absolute after:inset-0', isCurrent ? 'text-accent-ink' : 'text-ink')}
-        >
+        <Link to={paths.app.content(content.id)} className="block text-body font-semibold text-ink after:absolute after:inset-0 group-hover:underline group-hover:underline-offset-4">
           {pick(content.title)}
         </Link>
-        <p className="truncate text-caption text-ink-muted">
-          {t(`content.type.${content.type}`)} ·{' '}
-          {content.audio ? formatMinutes(content.audio.durationMs, locale) : t('content.audioUnavailable')}
-        </p>
+        {showProgram && program ? <p className="text-caption text-accent-ink">{pick(program.title)}</p> : null}
+        <ContentMeta content={content} />
       </div>
-      {content.audio ? (
-        <button
-          type="button"
-          onClick={() => void audioEngine.start(content)}
-          aria-label={`${t('player.play')}: ${pick(content.title)}`}
-          className="pressable relative z-10 flex size-10 shrink-0 items-center justify-center rounded-full bg-ink text-canvas hover:opacity-90"
-        >
-          <Play className="size-4 translate-x-px" fill="currentColor" aria-hidden="true" />
-        </button>
-      ) : null}
+      <ContentPlayButton content={content} appearance="icon" />
     </li>
   )
 }

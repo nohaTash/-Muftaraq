@@ -6,25 +6,27 @@ import type { PlaybackProgress } from '@/types/listening'
 /**
  * Reads saved resume progress from IndexedDB.
  * `undefined` while loading, then a list (possibly empty).
- * Re-reads when playback pauses/ends so screens stay current.
+ * Re-reads after a checkpoint has committed so the UI never shows a stale resume position.
  */
-export function useAllProgress() {
-  const transport = usePlayer((s) => s.transport)
+export function useProgressSnapshot() {
+  const revision = usePlayer((s) => s.progressRevision)
+  const writeFailed = usePlayer((s) => s.progressUnavailable)
   const [progress, setProgress] = useState<PlaybackProgress[] | undefined>(undefined)
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     let cancelled = false
     listeningRepository
       .listProgress()
-      .then((list) => !cancelled && setProgress(list))
-      .catch(() => !cancelled && setProgress([]))
+      .then((list) => {
+        if (cancelled) return
+        setProgress(list)
+        setFailed(false)
+      })
+      .catch(() => !cancelled && setFailed(true))
     return () => {
       cancelled = true
     }
-  }, [transport])
-  return progress
-}
-
-export function useProgress(contentId: string) {
-  const all = useAllProgress()
-  return all === undefined ? undefined : (all.find((p) => p.contentId === contentId) ?? null)
+  }, [revision, attempt])
+  return { progress, failed: failed || writeFailed, retryRead: failed ? () => setAttempt((count) => count + 1) : undefined }
 }

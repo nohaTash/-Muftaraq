@@ -1,7 +1,7 @@
 # MUFTARAQ — Project Progress
 
 > Continuity file. Read this first in any new session, then `docs/spec/README_AI.md`.
-> Last updated: 2026-12-05 · Current phase: **02 Player — complete on real CC-licensed audio, awaiting review**
+> Last updated 2026-12-14 · APP-03 and SM-02 run with a real-audio editorial preview. The published recording remains available in Free Listening.
 
 ## Phases (Master Specification ch.18)
 
@@ -9,7 +9,7 @@
 |---|---|---|
 | 01 | Foundation | ✅ Approved by user (initially), hub redesigned on request |
 | 02 | Player (SM-01, APP-01/02/03, global audio, mini player) | ✅ Done — runs on real CC BY-SA audio (see "Real audio" below) |
-| 03 | Branching (SM-02) | ⏳ Next |
+| 03 | Branching (SM-02) | Engine implemented. CC BY-SA real-audio draft in local review. Editorial approval and catalog publication pending under AUD-08. |
 | 04 | Personal knowledge (SM-07, APP-04, APP-07) | Pending |
 | 05 | Journeys & AI (SM-04, SM-06, APP-05, APP-06) | Pending |
 | 06 | Studio content (ST-01, ST-02, SM-09, SM-12) | Pending |
@@ -21,6 +21,75 @@
 | 12 | Demo | Pending |
 
 Screen → phase mapping in `src/data/screens.ts` is **our proposal**; the spec only names module phases.
+
+## Real recording editorial review (2026-12-14)
+
+The complete `CC-WMEG-02` MP3 was transcribed locally into 254 automatic cues with word timings. The draft has nine semantic chapters, 12 version-linked knowledge candidates and two decision points with two Branch & Return options each. Every range references the same licensed recording. The draft is on the isolated review origin at port 5174. The published `CC-WMEG-02-v1` uses its five existing chapters and Free Listening. [Review, source, raw outputs and approval checklist](REAL_AUDIO_REVIEW.md)
+
+Verification passed 68 unit tests and 58 Edge browser tests. Ten browser cases exercise the real-audio draft at 360px and 1280px. TypeScript and Vite builds passed, and the production build excluded the draft even when invoked with the review mode name.
+
+## Editorial Player APP-03 and Branching SM-02 (2026-12-14)
+
+| Region | Status | Behavior |
+|---|---|---|
+| 1–2. Header and identity | Functional | Return to Details, program, cover, episode identity, verified catalog metadata and current context. |
+| 3. Listening mode | Functional, branching verified with synthetic audio | Free plays continuously. Interactive is offered when the content version has a valid and locally authorized graph. Switching mode preserves the session. |
+| 4–5. Segment and timeline | Functional | Segment number, title, progress and source. The timeline separates original time from branch media time. Evidence reports wall time and unique original coverage separately. |
+| 6–7. Transport and speed | Functional | Existing global audio, play/pause, seek, ±15 seconds, replay, errors and seven rates from 0.5× to 2×. |
+| 8. Knowledge context | Integration-ready | The panel can render versioned, source-backed records for the active original segment. The present catalog provides attribution and neutral chapter titles. |
+| 9. Fork indicators | Verified with synthetic audio | Authored markers and textual states for upcoming, passed, pending, chosen, continued, deferred and previously explored forks. Future option titles stay inside decisions and the explicit Details preview. |
+| 10. Decision panel | Verified with synthetic audio | Accessible choices with purpose and duration, continue original, defer, editable timer defaults and separate manual/timeout recording. |
+| 11–12. Current path and return | Verified with synthetic audio | Readable actual decisions and current clip. Multi-clip paths can return at the authored anchor or end independently. |
+| 13. Deferred exploration | Functional locally, verified with synthetic audio | Deduplicated fork records, per-option coverage, resume and dismissal from the Player, Home and Details. An independent exploration preserves the original checkpoint. |
+| 14. Save context | Integration-ready | The player provides a typed position and existing evidence records for later save actions. The knowledge-library phase supplies writes and notes. |
+| 15. AI and voice | Editable text draft functional, remaining integrations pending | Carries the content version and current listening anchor into the existing draft. Voice capture, retrieval, answers and agent execution belong to Phase 05. |
+| 16. Listening balance | Functional with simulated Free plan | Device-local 30-minute daily allowance based on actual playing time, with pause and progress preservation at exhaustion. |
+| Mini Player, Home and Details | Functional | Persistent Mini Player identifies waiting decisions and branch context. Home can resume the active session. Details enables interactive entry and reveal of authored branches only for eligible content. |
+
+See [Branching architecture and verification](BRANCHING.md) for the transition rules, privacy choices, evidence and acceptance mapping. The production catalog still has one playable recording, `CC-WMEG-02`, and zero authorized graphs. The five existing neutral segments and the CC BY-SA media attribution remain the source of truth for that recording.
+
+- Verification passed 62 Vitest tests and 48 Playwright tests in Edge, including 20 APP-03 cases at 360px and 1280px. The decision flow was exercised at 200% root text size with the timer off and keyboard selection. Manual real-player reflow checks covered ten widths from 360px to 1440px at 100% and 200%.
+- TypeScript and the Vite production build passed. Vite reports a 534.24 kB main JavaScript chunk (173.87 kB gzip). The 19 local screenshots cover the real player, unavailable audio, the Mini Player and clearly labelled synthetic branching states.
+
+## Editorial Content Details APP-02 (2026-12-13)
+
+| Region | Status | Data and behavior |
+|---|---|---|
+| Context header, cover, identity and metadata | Functional | The App shell remembers the opening Home URL, including search and category. Direct or missing IDs link back to Home. The hero uses the catalog’s shared cover, description, available metadata and verified media attribution. Original and platform publication dates are separate and display only if present. |
+| Capabilities and playback | Functional with simulated Free plan | Real audio, the active mode, completed or partial progress, quota exhaustion and unavailable recordings are shown according to catalog and player state. The active episode opens in the existing player without resetting it. Replay records a fresh session. Resume matches the immutable version. Supported text records can use the read action when present. |
+| Quick actions and source reference | Functional for the public prototype record | Original source, complete licence attribution and a canonical page link are available. The link excludes tab state, AI drafts and listening data. Saving and related personal knowledge actions depend on Phase 04. |
+| Tabs and Overview | Functional | Three localized, keyboard-operable tabs preserve the loaded player. The Overview separates the catalog description, source attribution and any explicitly attributed editorial or AI overview. |
+| Content segments | Functional | The existing five neutral timed segments have separate bounded and continue-from actions. Bounds survive a manual pause. Chapter coverage uses intervals from the displayed listening session, not the seek position. |
+| Topics, knowledge and branch preview | Integration-ready | Program categories lead to the existing Home filter. Typed view records support source IDs and versions, strength of evidence and an explicit reveal for authored branches. The current catalog has no verified knowledge index or authored branch options. |
+| Related content and journeys | Functional catalog relationships, integration-ready journeys | The shelf labels same-program or shared-category relationships and excludes the current item. Confirmed knowledge or archive links can be supplied later. A shared Journey card can show confirmed episode links when the journey module provides data. |
+| MUFTARAQ AI context | Functional draft handoff, integration-ready answers | Suggested questions are based on the title. APP-06 receives the canonical content ID and version, validates the context and exposes an editable draft. Scope-aware retrieval, submission, answers and commercial usage remain pending. |
+
+The licensed recording and neutral titles are unchanged. Only its verified Arabic language was added as seed metadata. No new transcript, voice, graph, personalised summary, artificial quote, speaker attribution, audio asset or publication date was introduced. Production rights enforcement, consent and retention, durable offline playback, final quota policy and version-aware historical access remain outside the local prototype.
+
+- Verification: `npm test` passed 52 tests. `npm run test:e2e -- --workers=1` passed 28 tests in Edge, including 10 APP-02 cases across 360px and 1280px, plus regression coverage for Home, Player and Studio. Reflow checks at nine widths between 360px and 1440px covered 100% and 200% root text sizing, and nine local screenshots cover the requested languages, themes and content states.
+- `npm run build` passed TypeScript compilation and Vite production bundling. Vite reports a 513 kB main JavaScript chunk, approximately 168 kB gzip. The accessibility work covers keyboard and browser checks. A full WCAG audit remains pending.
+
+## Editorial Home APP-01 (2026-12-13)
+
+| Section | Status | Data and behavior |
+|---|---|---|
+| App header | Functional profile entry, integration-ready notifications | Home reuses the App shell and shows the notifications availability on demand. The notification service and unread counts are pending. |
+| Search and categories | Functional | The existing catalog supports Arabic and English keyword search across titles, episode descriptions and program names. It strips Arabic diacritics and tatweel. Category and query parameters survive normal back navigation. Voice and semantic retrieval remain separate work. |
+| Balance and hero | Functional with simulated plan | Home shows actual remaining seconds, quota warnings and the prototype Free plan. The first playable catalog item is featured consistently. Playback uses the global engine and the source and details actions stay visible. |
+| Continue Listening | Functional | The shelf uses committed IndexedDB progress, preserves position and session on resume, and excludes completed and unplayable content. New listeners have no history shelf. The engine reloads persisted balance on a client date change. |
+| Editor’s picks and program index | Functional editorial selection | The shelf uses three selected catalog IDs. The index groups available catalog records by program. Personalization requires consent and a recommendation source. |
+| Deferred exploration | Integration-ready | The component accepts a deferred item and its independently tracked options when Branching provides them. The current page explains availability. |
+| Knowledge journeys | Integration-ready | The section displays the planned duration choices. It can link with a duration when a builder route exists and display journeys when the module supplies them. |
+| Explore knowledge | Integration-ready | The Explore route is reachable. Indexed concepts, ideas, verified quotes and relationships require record-level sources before appearing on Home. |
+| Trending | Production/data TBD | Trending remains hidden until eligible engagement metrics support ranking. The compact content row can display a real rank when supplied. |
+| Recently added | Integration-ready | `platformPublishedAt` is optional and separate from original source dates. The current catalog has no platform publication dates. The section explains that state and will order dated records when available. |
+| MUFTARAQ AI | Functional draft handoff, integration-ready assistant | Suggestions open as editable drafts on APP-06. Chat, answers, voice, agent execution and AI usage remain pending. |
+| Artwork and layout | Functional | Eight original ImageGen illustrations are stored as optimized local WebP files. Stable content IDs link artwork across Home, Details and Player. Program/category art reuses the appropriate topic family. New IDs and missing images fall back to procedural artwork. |
+
+The Free quota still uses the device calendar. Account-based quota, durable cross-device history, rights checks beyond the seeded licensed asset, and the production commercial model remain open. See the Decision Log and pending phases below.
+
+- Verification: `npm test` passed 46 tests, including catalog discovery and published dates. `npm run test:e2e -- --workers=1` passed 18 tests in Edge, covering Home at 360px and 1280px, saved progress, quota rollover, replay, Details, Player, and Studio navigation.
+- `npm run build` passed TypeScript compilation and the Vite production build. Vite reports a main JavaScript chunk of approximately 503 kB (165 kB gzip).
 
 ## Phase 01 — what is done
 
@@ -134,13 +203,12 @@ Deferred to their phase: React Flow (graphs), Recharts (analytics), idb/IndexedD
 
 | ID | Issue | Impact |
 |---|---|---|
-| AUD-08 | Real licensed audio now: 1 episode (CC BY-SA 4.0). Still missing: transcript, topic segment titles, branch clips for forks | Needed before Phase 03 fork authoring |
+| AUD-08 | One licensed episode with full automatic transcription, candidate knowledge, nine proposed chapters and two review forks. The draft uses original CC BY-SA ranges. | Human listening review, version-specific editorial approval and publication pending |
 | AUD-06 | Daily reset timezone TBD | We use the device's local calendar date |
 | CONSENT | History consent (spec) not built yet; progress/intervals are stored locally regardless | Gate with onboarding/privacy consents |
 | ASSUME | Program → workspace ownership (Afaq→WS-001, others→WS-002) is our assumption | Confirm |
 | SKILLS | emil-design-eng references a missing `choreograph` skill | Minor |
 | AUD-09 | Logo only as raster from a PDF (JPEG-ish edges), no SVG, no light version | Visual quality; dark-mode wordmark |
-| ENV | Git not installed — no version control yet | Risk of losing work; recommend installing Git |
 | SKILLS | ui-ux-pro-max / vercel skills missing support files | Reduced guidance depth |
 | AUD-02/13 | Per-control copy and exact supporting layouts unavailable | Copy is ours, flagged as provisional |
 | — | Main JS bundle 461 kB (152 kB gzip), mostly motion + router | Review in Phase 11 |
@@ -175,4 +243,4 @@ Deferred to their phase: React Flow (graphs), Recharts (analytics), idb/IndexedD
 
 ## Next step
 
-Before Phase 03: listen to CC-WMEG-02 (or get a transcript) to name its parts and choose fork points; decide branch sources (e.g. episode 1 of the same CC BY-SA podcast). Then Phase 03 — Branching (SM-02): authored fork points/options/defaults/return anchors (spec EP-001 plan had forks at 2, 6, 10 min), interactive mode with decision panel + timer (default 15 s), deterministic resolution, Branch & Return / Divergent, deferred exploration, mode switching (UF-04/05/06, AT-02…07, AT-17). Needs: authorized audio including branch clips (AUD-08), or explicit approval to continue on test signals.
+For real-content activation, review the timed audio ranges and transcript against the approval checklist. The review version, licensed range attribution and authored routes are available for that review. Phase 04 Personal Knowledge remains a separate implementation phase.

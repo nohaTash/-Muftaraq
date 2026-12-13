@@ -114,4 +114,17 @@ test.describe('Phase 02 — global player (Free Listening)', () => {
     await expect(page.getByText('انتهى رصيد الاستماع المجاني لليوم')).toBeVisible({ timeout: 8000 })
     await expect(page.getByRole('button', { name: 'تشغيل', exact: true })).toBeVisible()
   })
+
+  test('replaying a completed episode creates a different listening session', async ({ page }) => {
+    await page.goto('/app/content/CC-WMEG-02')
+    await page.getByRole('button', { name: 'استمع', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'إيقاف مؤقت' })).toBeVisible()
+    await clock(page).press('End')
+    const sessions = async () => (await readStore(page, 'sessions')) as { id: string; completedAt: string | null }[]
+    await expect.poll(async () => (await sessions()).some((session) => session.completedAt)).toBe(true)
+    await page.getByRole('button', { name: 'تشغيل', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'إيقاف مؤقت' })).toBeVisible()
+    await expect.poll(async () => (await sessions()).length).toBe(2)
+    expect((await sessions()).filter((session) => session.completedAt)).toHaveLength(1)
+  })
 })

@@ -3,7 +3,7 @@ import { usePreferences } from '@/stores/preferencesStore'
 
 describe('preferences store', () => {
   beforeEach(() => {
-    usePreferences.setState({ locale: 'ar', theme: 'system', studioSidebarCollapsed: false })
+    usePreferences.setState({ locale: 'ar', theme: 'system', studioSidebarCollapsed: false, decisionSeconds: 15 })
   })
 
   it('updates locale and theme', () => {
@@ -16,7 +16,7 @@ describe('preferences store', () => {
   it('persists to localStorage under the key the pre-paint script reads', () => {
     act(() => usePreferences.getState().setTheme('light'))
     const stored = JSON.parse(localStorage.getItem('muftaraq:preferences')!)
-    expect(stored.state).toEqual({ locale: 'ar', theme: 'light', studioSidebarCollapsed: false })
+    expect(stored.state).toEqual({ locale: 'ar', theme: 'light', studioSidebarCollapsed: false, decisionSeconds: 15 })
   })
 
   it('toggles the Studio sidebar', () => {

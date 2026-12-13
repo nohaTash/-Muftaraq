@@ -6,12 +6,17 @@ import type {
   PlaybackProgress,
 } from '@/types/listening'
 
+const getSession = (id: string) =>
+  withStore('sessions', 'readonly', (s) => promisify(s.get(id) as IDBRequest<ListeningSession | undefined>))
+
+const getProgress = (contentId: string) =>
+  withStore('progress', 'readonly', (s) => promisify(s.get(contentId) as IDBRequest<PlaybackProgress | undefined>))
+
 /** Persistence for sessions, actual listened intervals, resume progress and daily balance. */
 export const listeningRepository = {
   saveSession: (session: ListeningSession) => withStore('sessions', 'readwrite', (s) => promisify(s.put(session))),
 
-  getSession: (id: string) =>
-    withStore('sessions', 'readonly', (s) => promisify(s.get(id) as IDBRequest<ListeningSession | undefined>)),
+  getSession,
 
   addInterval: (interval: Omit<ListeningInterval, 'id'>) =>
     withStore('intervals', 'readwrite', (s) => promisify(s.add(interval))),
@@ -23,8 +28,14 @@ export const listeningRepository = {
 
   saveProgress: (progress: PlaybackProgress) => withStore('progress', 'readwrite', (s) => promisify(s.put(progress))),
 
-  getProgress: (contentId: string) =>
-    withStore('progress', 'readonly', (s) => promisify(s.get(contentId) as IDBRequest<PlaybackProgress | undefined>)),
+  getProgress,
+
+  async getProgressForVersion(contentId: string, versionId: string) {
+    const progress = await getProgress(contentId)
+    if (!progress) return undefined
+    const session = await getSession(progress.sessionId)
+    return session?.contentId === contentId && session.versionId === versionId ? progress : undefined
+  },
 
   listProgress: () =>
     withStore('progress', 'readonly', (s) => promisify(s.getAll() as IDBRequest<PlaybackProgress[]>)),
