@@ -15,9 +15,17 @@ import {
 } from './listeningMath'
 import { usePlayer, type PauseReason } from './playerStore'
 
+/** Interactive mode exists when the episode has authored branches or authored "go deeper" links. */
+export function supportsInteractive(content?: Content | null) {
+  return Boolean(getBranchGraph(content ?? undefined) || content?.deepDives?.length)
+}
+
 function newBalance(date = localDateKey()) {
   return { date, pendingMs: 0, savingMs: 0, savedMs: 0, ready: false }
 }
+
+type MediaKind = 'audio' | 'video'
+const mediaKindOf = (content: Content): MediaKind => (content.audio?.video ? 'video' : 'audio')
 
 interface StartOptions {
   fromStart?: boolean
@@ -39,7 +47,9 @@ interface StartOptions {
  * - PlaybackProgress: a resume checkpoint every 5 s and on every pause.
  */
 class AudioEngine {
-  private audio: HTMLAudioElement | null = null
+  /** The ONE active media element: <audio> for audio content, <video> for video content. */
+  private audio: HTMLMediaElement | null = null
+  private mediaKind: MediaKind = 'audio'
   private content: Content | null = null
   /** The interval currently being played, if any. */
   private open: { startMs: number; wallStart: number } | null = null
@@ -94,7 +104,7 @@ class AudioEngine {
         const originalMs = branch && saved ? saved.originalMs : last.positionMs
         const positionMs = current && saved ? saved.positionMs : originalMs
         this.seen = new Set(branch ? branch.decisions.map((decision) => decision.forkId) : [])
-        const a = this.element()
+        const a = this.element(mediaKindOf(content))
         a.src = current ? current.clip.media.url : content.audio.url
         a.playbackRate = rate
         a.currentTime = positionMs / 1000
@@ -108,7 +118,7 @@ class AudioEngine {
           boundEndMs: current ? current.clip.endMs : null,
           durationMs: current ? current.clip.media.durationMs : content.audio.durationMs,
           rate,
-          branch: branch || emptyBranchSession(),
+          branch: branch || { ...emptyBranchSession(), mode: !this.graph && content.deepDives?.length ? session.mode : 'free' },
         })
         break
       }
@@ -146,18 +156,30 @@ class AudioEngine {
     return this.balanceRead
   }
 
-  private element() {
-    if (this.audio) return this.audio
-    const a = new Audio()
+  private element(kind: MediaKind = this.mediaKind) {
+    if (this.audio && this.mediaKind === kind) return this.audio
+    if (this.audio) {
+      // Switching between audio and video content: release the previous element completely.
+      const previous = this.audio
+      this.stopCounting()
+      previous.pause()
+      previous.removeAttribute('src')
+      previous.load()
+      previous.remove()
+    }
+    this.mediaKind = kind
+    const a: HTMLMediaElement = kind === 'video' ? createVideoElement() : new Audio()
+    // Events from a released element must never change the current state.
+    const on = (type: string, listener: () => void) => a.addEventListener(type, () => { if (this.audio === a) listener() })
     a.preload = 'metadata'
-    a.addEventListener('loadedmetadata', () => {
+    on('loadedmetadata', () => {
       if (Number.isFinite(a.duration)) this.set({ durationMs: Math.round(a.duration * 1000) })
     })
-    a.addEventListener('playing', () => {
+    on('playing', () => {
       this.openInterval()
       this.set({ transport: 'playing', pauseReason: null })
     })
-    a.addEventListener('pause', () => {
+    on('pause', () => {
       if (a.ended || !a.paused || this.get().transport === 'loading') return
       this.stopCounting()
       // A pause from outside our controls (e.g. headset button) counts as a user pause.
@@ -165,17 +187,17 @@ class AudioEngine {
       this.set({ transport: 'paused', pauseReason: this.get().pauseReason ?? 'user' })
       this.saveCheckpoint()
     })
-    a.addEventListener('waiting', () => {
+    on('waiting', () => {
       if (a.paused) return
       this.stopCounting()
       this.set({ transport: 'buffering' })
     })
-    a.addEventListener('seeking', () => {
+    on('seeking', () => {
       if (this.get().branch.pathCompleted) return
       this.stopCounting(this.get().positionMs)
       this.set({ transport: 'seeking' })
     })
-    a.addEventListener('seeked', () => {
+    on('seeked', () => {
       if (this.get().branch.pathCompleted) return
       this.setPosition(this.mediaMs())
       if (!a.paused && a.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) {
@@ -183,8 +205,10 @@ class AudioEngine {
         this.set({ transport: 'playing' })
       } else this.set({ transport: a.paused ? 'paused' : 'buffering' })
     })
-    a.addEventListener('timeupdate', () => this.tick())
-    a.addEventListener('ended', () => {
+    on('timeupdate', () => this.tick())
+    // Speed changed from the video's own controls keeps the app's speed selector in sync.
+    on('ratechange', () => { if (this.get().rate !== a.playbackRate) this.set({ rate: a.playbackRate }) })
+    on('ended', () => {
       if (!a.ended || this.get().branch.pathCompleted) return
       if (this.get().branch.active) {
         this.completeBranchClip()
@@ -195,7 +219,7 @@ class AudioEngine {
       this.set({ transport: 'ended' })
       this.saveCheckpoint()
     })
-    a.addEventListener('error', () => {
+    on('error', () => {
       this.stopCounting()
       this.set({ transport: 'error' })
     })
@@ -210,6 +234,11 @@ class AudioEngine {
   private setPosition(positionMs: number) {
     if (this.get().branch.active) this.set({ positionMs })
     else this.set({ positionMs, originalMs: positionMs })
+  }
+
+  /** The current <video> element, when the loaded content is a video (for the player's video surface). */
+  videoElement(): HTMLVideoElement | null {
+    return this.audio instanceof HTMLVideoElement ? this.audio : null
   }
 
   // ---------- public controls ----------
@@ -230,8 +259,8 @@ class AudioEngine {
     if (!canPlayContent(content)) return
     await this.init()
     const graph = getBranchGraph(content)
-    if (options.mode === 'interactive' && !graph) return
-    const a = this.element()
+    if (options.mode === 'interactive' && !supportsInteractive(content)) return
+    const a = this.element(mediaKindOf(content))
     const same = this.content?.id === content.id && this.content.versionId === content.versionId
     const { startAtMs, boundEndMs = null } = options
     const fromStart = options.fromStart || (same && (a.ended || this.get().transport === 'ended' || this.get().branch.pathCompleted))
@@ -282,6 +311,10 @@ class AudioEngine {
     const saved = resume && graph ? await branchingRepository.get(sessionId) : undefined
     const restored = saved && restoreBranch(content, saved, sessionId)
     const branch = restored || emptyBranchSession()
+    if (!graph && resume && content.deepDives?.length) {
+      const session = await listeningRepository.getSession(sessionId)
+      if (session?.mode) branch.mode = session.mode
+    }
     if (options.mode) {
       branch.mode = options.mode
       if (options.mode === 'free') branch.pending = null
@@ -389,7 +422,16 @@ class AudioEngine {
 
   setMode(mode: ListeningMode) {
     const branch = this.get().branch
-    if (branch.mode === mode || !getBranchGraph(this.content ?? undefined)) return
+    if (branch.mode === mode || !supportsInteractive(this.content)) return
+    if (!this.graph) {
+      // Deep-dive episodes: the mode only decides whether "go deeper" forks are offered; remember it on the session.
+      this.set({ branch: { ...branch, mode } })
+      const { sessionId } = this.get()
+      if (sessionId) void listeningRepository.getSession(sessionId)
+        .then((session) => session && listeningRepository.saveSession({ ...session, mode }))
+        .catch(() => this.set({ progressUnavailable: true }))
+      return
+    }
     if (branch.pending && mode === 'free') {
       this.resolveDecision(branch.pending.id, 'continue', 'mode-switch')
       return
@@ -811,3 +853,24 @@ class AudioEngine {
 }
 
 export const audioEngine = new AudioEngine()
+
+/** Off-screen home of the <video> element while no page is showing it — it keeps playing there. */
+export function mediaHost() {
+  let host = document.getElementById('mf-media-host')
+  if (!host) {
+    host = document.createElement('div')
+    host.id = 'mf-media-host'
+    host.setAttribute('aria-hidden', 'true')
+    host.style.cssText = 'position:fixed;left:-10000px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none'
+    document.body.appendChild(host)
+  }
+  return host
+}
+
+function createVideoElement() {
+  const video = document.createElement('video')
+  video.playsInline = true
+  video.preload = 'metadata'
+  mediaHost().appendChild(video)
+  return video
+}

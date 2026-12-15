@@ -10,8 +10,8 @@ describe('Content Details data', () => {
   it('labels catalog relationships and excludes the current item', () => {
     const programEpisode = catalogRepository.getContent('EP-001')!
     expect(relatedContent(programEpisode).map(({ content, reason }) => [content.id, reason])).toEqual([['EP-002', 'program']])
-    expect(relatedContent(episode).map(({ content, reason }) => [content.id, reason])).toEqual([['EP-005', 'category'], ['EP-006', 'category']])
-    expect(relatedContent(episode, [{ contentId: 'EP-001', reason: 'knowledge' }])[0]).toMatchObject({ content: { id: 'EP-001' }, reason: 'knowledge' })
+    expect(relatedContent(episode).map(({ content, reason }) => [content.id, reason])).toEqual([['CC-WMEG-01', 'program'], ['EP-005', 'category'], ['EP-006', 'category']]) // CC-WMEG-01 ingested via scripts/knowledge
+    expect(relatedContent(episode, [{ contentId: 'EP-001', reason: 'knowledge' }]).find(({ content }) => content.id === 'EP-001')).toMatchObject({ content: { id: 'EP-001' }, reason: 'knowledge' })
   })
 
   it('uses the original precision of verified dates and omits missing or invalid metadata', () => {

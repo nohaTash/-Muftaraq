@@ -93,7 +93,8 @@ describe('editorial review of the real Arabic recording', () => {
 
   it('keeps draft branches and candidate knowledge out of the published catalog', () => {
     expect(source.versionId).not.toBe(preview.versionId)
-    expect(source.segments.every((segment) => segment.title.en.startsWith('Part '))).toBe(true)
+    // Published parts carry their own titles (user decision 2026-12-14); the draft's chapters must not leak in.
+    expect(source.segments.map((segment) => segment.title.en)).not.toEqual(preview.segments.map((segment) => segment.title.en))
     expect(getBranchGraph(source)).toBeUndefined()
     expect(preview.title.en).toContain('Editorial review draft')
     expect(audio.license.name).toBe('CC BY-SA 4.0')

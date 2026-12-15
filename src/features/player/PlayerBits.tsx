@@ -1,7 +1,7 @@
 import { useId } from 'react'
-import { ExternalLink, FileAudio } from 'lucide-react'
+import { ChevronDown, ExternalLink, FileAudio } from 'lucide-react'
 import { useLocalized } from '@/hooks/useLocalized'
-import type { MediaLicense } from '@/types/media'
+import type { Content, MediaLicense } from '@/types/media'
 import { useT } from '@/hooks/useT'
 import type { TranslationKey } from '@/locales/types'
 import { catalogRepository } from '@/services/repositories/catalogRepository'
@@ -106,22 +106,69 @@ export function SourceAttribution({ license, className }: { license: MediaLicens
         <dd className="text-ink">{pick(license.author)}</dd>
         <dt className="text-ink-muted">{t('source.license')}</dt>
         <dd>
-          <a href={license.url} target="_blank" rel="noreferrer license" className="text-accent-ink underline underline-offset-2">
-            {license.name}
-          </a>
+          {license.url ? (
+            <a href={license.url} target="_blank" rel="noreferrer license" className="text-accent-ink underline underline-offset-2">
+              {license.name}
+            </a>
+          ) : <span className="text-warning-ink">{license.name}</span>}
         </dd>
         <dt className="text-ink-muted">{t('source.changes')}</dt>
         <dd className="text-ink">{pick(license.changes)}</dd>
       </dl>
-      <a
-        href={license.sourceUrl}
-        target="_blank"
-        rel="noreferrer"
-        className="mt-3 inline-flex items-center gap-1.5 text-small text-accent-ink underline underline-offset-2"
-      >
-        {t('source.open')}
-        <ExternalLink className="size-3.5" aria-hidden="true" />
-      </a>
+      {license.sourceUrl ? (
+        <a
+          href={license.sourceUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="mt-3 inline-flex items-center gap-1.5 text-small text-accent-ink underline underline-offset-2"
+        >
+          {t('source.open')}
+          <ExternalLink className="size-3.5" aria-hidden="true" />
+        </a>
+      ) : null}
     </section>
+  )
+}
+
+/** Compact daily balance for the player header (the full meter lives on Home). */
+export function BalanceChip({ className }: { className?: string }) {
+  const t = useT()
+  const used = usePlayer((s) => s.usedTodayMs)
+  if (used === null) return null
+  const left = remainingAllowanceMs(used)
+  const pct = (left / FREE_DAILY_ALLOWANCE_MS) * 100
+  const time = formatClock(Math.ceil(left / 1000) * 1000)
+  return (
+    <div
+      role="meter"
+      aria-label={t('player.balance')}
+      aria-valuemin={0}
+      aria-valuemax={FREE_DAILY_ALLOWANCE_MS / 1000}
+      aria-valuenow={Math.ceil(left / 1000)}
+      aria-valuetext={time}
+      title={t('player.balance.plan')}
+      className={cn('inline-flex max-w-full items-center gap-2 rounded-full border border-line bg-surface px-3 py-1.5', className)}
+    >
+      <span className="relative size-4 shrink-0 rounded-full" aria-hidden="true"
+        style={{ background: `conic-gradient(var(${pct < 15 ? '--mf-warning' : '--mf-success'}) ${pct}%, var(--mf-elevated) 0)` }} />
+      <span className="text-caption text-ink-muted">{t('player.balance')}</span>
+      <bdi dir="ltr" className={cn('text-small font-semibold tabular-nums', pct < 15 ? 'text-warning-ink' : 'text-ink')}>{time}</bdi>
+    </div>
+  )
+}
+
+/** The episode's source and licence, folded into one line under the media in the player. */
+export function SourceDetails({ content }: { content: Content }) {
+  const t = useT()
+  const license = content.audio?.license
+  if (!license) return null
+  return (
+    <details className="group rounded-md border border-line bg-surface">
+      <summary className="pressable flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-small text-ink-muted hover:text-ink [&::-webkit-details-marker]:hidden">
+        <ChevronDown className="size-4 shrink-0 transition-transform duration-200 group-open:rotate-180" aria-hidden="true" />
+        {t('k.source.show')}
+      </summary>
+      <SourceAttribution license={license} className="rounded-none border-0 border-t border-line" />
+    </details>
   )
 }

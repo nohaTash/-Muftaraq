@@ -1,0 +1,8 @@
+{
+  "contentId": "CC-WMEG-02",
+  "versionId": "CC-WMEG-02-v1",
+  "catalog": "seed",
+  "language": "ar",
+  "note": "Catalog record, audio and licence live in src/data/seed/catalog.ts. Transcript produced earlier by scripts/transcribe_episode.py.",
+  "transcript": "../../../editorial/cc-wmeg-02/raw/transcript.raw.json"
+}

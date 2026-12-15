@@ -1,6 +1,8 @@
-import { ScreenScaffold } from '@/components/layout/ScreenScaffold'
+import { useParams } from 'react-router'
+import { JourneySummary } from '@/features/knowledge/JourneySummary'
 
 /** Knowledge Summary (APP-04). Route: /app/summary/:sessionId. */
 export default function SummaryPage() {
-  return <ScreenScaffold screenId="APP-04" />
+  const { sessionId = '' } = useParams()
+  return <JourneySummary key={sessionId} sessionId={sessionId} />
 }

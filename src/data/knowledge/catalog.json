@@ -1,0 +1,47 @@
+[
+  {
+    "contentId": "CC-WMEG-01",
+    "versionId": "CC-WMEG-01-v1",
+    "addedAt": "2026-12-14T17:10:04+03:00",
+    "type": "traditional",
+    "title": {
+      "ar": "الحلقة الأولى مع حسن حمدي",
+      "en": "Episode 1 with Hassan Hamdy"
+    },
+    "description": {
+      "ar": "الحلقة الأولى من بودكاست مجموعة مستخدمي ويكيميديا في مصر، مع حسن حمدي.",
+      "en": "First episode of the podcast of the Egypt Wikimedians User Group, with Hassan Hamdy."
+    },
+    "program": {
+      "id": "PRG-WMEG",
+      "title": {
+        "ar": "بودكاست مجموعة مستخدمي ويكيميديا في مصر",
+        "en": "Egypt Wikimedians User Group Podcast"
+      },
+      "categoryIds": [
+        "knowledge",
+        "media"
+      ],
+      "tone": "blue"
+    },
+    "language": "ar",
+    "audio": {
+      "url": "/audio/ingested/CC-WMEG-01.mp3",
+      "durationMs": 1783502
+    },
+    "license": {
+      "name": "CC BY-SA 4.0",
+      "url": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "author": {
+        "ar": "ولاء، مجموعة مستخدمي ويكيميديا في مصر",
+        "en": "ولاء (Walaa), Egypt Wikimedians User Group"
+      },
+      "sourceTitle": "بودكاست مجموعة مستخدمي ويكيميديا في مصر الحلقة الأولى مع حسن حمدي.webm",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:%D8%A8%D9%88%D8%AF%D9%83%D8%A7%D8%B3%D8%AA_%D9%85%D8%AC%D9%85%D9%88%D8%B9%D8%A9_%D9%85%D8%B3%D8%AA%D8%AE%D8%AF%D9%85%D9%8A_%D9%88%D9%8A%D9%83%D9%8A%D9%85%D9%8A%D8%AF%D9%8A%D8%A7_%D9%81%D9%8A_%D9%85%D8%B5%D8%B1_%D8%A7%D9%84%D8%AD%D9%84%D9%82%D8%A9_%D8%A7%D9%84%D8%A3%D9%88%D9%84%D9%89_%D9%85%D8%B9_%D8%AD%D8%B3%D9%86_%D8%AD%D9%85%D8%AF%D9%8A.webm",
+      "changes": {
+        "ar": "استُخرج الصوت فقط من الفيديو (MP3 أحادي). المحتوى نفسه لم يُعدَّل.",
+        "en": "Audio track extracted from the video (mono MP3). Content itself unchanged."
+      }
+    }
+  }
+]

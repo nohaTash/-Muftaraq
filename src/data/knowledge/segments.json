@@ -1,0 +1,29 @@
+{
+ "CC-WMEG-01": [
+  {
+   "id": "CC-WMEG-01-T0",
+   "startMs": 0,
+   "endMs": 306700
+  },
+  {
+   "id": "CC-WMEG-01-T306",
+   "startMs": 306700,
+   "endMs": 594490
+  },
+  {
+   "id": "CC-WMEG-01-T594",
+   "startMs": 594490,
+   "endMs": 899150
+  },
+  {
+   "id": "CC-WMEG-01-T899",
+   "startMs": 899150,
+   "endMs": 1270030
+  },
+  {
+   "id": "CC-WMEG-01-T1270",
+   "startMs": 1270030,
+   "endMs": 1778070
+  }
+ ]
+}

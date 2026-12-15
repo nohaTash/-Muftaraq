@@ -22,6 +22,25 @@
 
 Screen → phase mapping in `src/data/screens.ts` is **our proposal**; the spec only names module phases.
 
+## Knowledge layer — memory, linking, assistant, discovery (2026-12-14)
+
+Built on `feature/noha-ui` without removing features. Everything reads one offline **knowledge index** generated from real transcripts.
+
+| Area | Status | Behaviour |
+|---|---|---|
+| Pipeline `scripts/knowledge/` | Functional (local, offline, no API key) | `ingest_episode.py`: audio/video + human `meta.json` (source, licence) → mono MP3 + Whisper transcript. `build_index.py`: passages (verbatim cues + exact timings), concepts, cross-episode relations → `public/knowledge/index.json` + `src/data/knowledge/catalog.json` (new episodes join the catalog automatically). Models: faster-whisper-small, paraphrase-multilingual-MiniLM-L12-v2 (centred embeddings), mDeBERTa-v3 XNLI (MIT) on the closest sentence pair. |
+| Content | Real, CC BY-SA 4.0 | `CC-WMEG-01` ingested (367 cues) + `CC-WMEG-02` (254 cues, Noha's transcript). 79 passages. |
+| Player — save | Functional | "What is being said now" (verbatim cue), save quote (cue text + timing) or note an idea; no pause; deduplicated; session-linked. |
+| My Knowledge (APP-07) | Functional | Saved quotes/ideas with source, timing, listen-from, notes, search, type filter, delete + undo; links between saves (same moment / shared concepts / cross-episode relation) with reason; "From your memory" resurfacing. IndexedDB v3 (`savedItems`, `discoveries`, `dismissedSuggestions`; v2 data untouched). |
+| Explore (APP-05) | Functional | Transcript search across all episodes (BM25 + near-spelling tolerance for ASR errors), recurring concepts, knowledge map (episode arcs, relation chords, dashed = unreviewed) + accessible relation list with "why linked", both evidence sentences and timings. |
+| Muftaraq AI (APP-06) | Functional (retrieval, no generative model) | Answers only with verbatim quotes + timings grouped by episode, measured agreements/differences, related topics; refuses without evidence (≥ 50 % of question words). Noha's draft handoff kept. |
+| Journey summary (APP-04) | Functional | Actually-heard time and coverage (interval union), topics passed, items saved in the session, relations discovered/available, next idea. |
+| Next idea (user-requested feature 8) | Functional | From passages heard ≥ 50 % or saved, follow a measured relation to an unheard passage in another episode; different > complementary > similar; saved seeds weigh more; reason shown; dismissible. |
+
+**Honest limitation — relation types.** On these two Egyptian-dialect episodes (same podcast, Whisper-small transcripts) the NLI model never exceeds 0.31 entailment / 0.24 contradiction, so only *complementary* relations are produced (5 after quality gates; raw passage cosine was ≈ 0.99 for unrelated text until centring). Similar/different cases need (a) diverse, clearer episodes — the user is sending them — and/or (b) an LLM classifier at build time (needs an API key; not added). Concept extraction on noisy dialect still yields some filler words.
+
+Verification: Vitest 79/79 (11 new knowledge tests). Playwright: Noha's 58/58 unchanged + 6 new knowledge tests (save → retrieve → note → delete/undo, Explore relation explanation, assistant multi-episode answer + refusal, next idea, journey summary). Changed tests (justified by new real behaviour): summary not-found heading, second real episode in catalog/related content.
+
 ## Real recording editorial review (2026-12-14)
 
 The complete `CC-WMEG-02` MP3 was transcribed locally into 254 automatic cues with word timings. The draft has nine semantic chapters, 12 version-linked knowledge candidates and two decision points with two Branch & Return options each. Every range references the same licensed recording. The draft is on the isolated review origin at port 5174. The published `CC-WMEG-02-v1` uses its five existing chapters and Free Listening. [Review, source, raw outputs and approval checklist](REAL_AUDIO_REVIEW.md)

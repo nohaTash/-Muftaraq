@@ -63,7 +63,6 @@ export function PlayerContext({ content, current, knowledge = [] }: {
       <Link to={assistantDraftTarget(content, text)} state={{ playerAnchor: anchor }} className="mt-2 inline-flex min-h-11 items-center gap-2 text-small text-ai-ink underline">
         <Sparkles className="size-4 shrink-0" aria-hidden="true" />{t('branch.draft')}
       </Link>
-      <p className="text-caption text-ink-muted">{t('branch.savePending')}</p>
     </section>
   )
 }

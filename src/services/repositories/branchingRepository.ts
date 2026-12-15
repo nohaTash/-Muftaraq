@@ -55,3 +55,35 @@ export const deferredRepository = {
       await promisify(s.put(record))
     }),
 }
+
+/** A "go deeper" link the listener chose to keep for later (the deferred path). */
+export interface LaterDive {
+  /** The DeepDive id — one record per link. */
+  id: string
+  /** Episode the fork was on, and where. */
+  contentId: string
+  atMs: number
+  savedAt: string
+}
+
+export const laterDiveRepository = {
+  list: () => withStore('laterDives', 'readonly', (s) => promisify(s.getAll() as IDBRequest<LaterDive[]>)),
+  save: (item: LaterDive) => withStore('laterDives', 'readwrite', (s) => promisify(s.put(item))),
+  remove: (id: string) => withStore('laterDives', 'readwrite', (s) => promisify(s.delete(id))),
+}
+
+/** The listener went from one episode to another through a "go deeper" fork. Feeds the personal path. */
+export interface PathTransition {
+  id?: number
+  fromContentId: string
+  fromMs: number
+  toContentId: string
+  toMs: number
+  diveId: string
+  at: string
+}
+
+export const transitionRepository = {
+  add: (item: Omit<PathTransition, 'id'>) => withStore('transitions', 'readwrite', (s) => promisify(s.add(item))),
+  list: () => withStore('transitions', 'readonly', (s) => promisify(s.getAll() as IDBRequest<PathTransition[]>)),
+}

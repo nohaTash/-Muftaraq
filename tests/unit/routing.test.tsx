@@ -32,7 +32,8 @@ describe('routing', () => {
     ['/app/content/CC-WMEG-02', 'الحلقة الثانية مع سيف الدين'],
     ['/app/content/EP-404', 'هذا المحتوى غير موجود'],
     ['/app/player', 'لا يوجد ما يُشغَّل الآن'],
-    ['/app/summary/S-1', 'الملخص المعرفي'],
+    // An unknown session now gets the real summary's honest not-found state (was a scaffold).
+    ['/app/summary/S-1', 'لا توجد رحلة بهذا المعرّف على هذا الجهاز'],
     ['/studio/WS-001/overview', 'نظرة عامة'],
     ['/studio/WS-001/content', 'إدارة المحتوى'],
     ['/studio/WS-002/analytics', 'تحليلات الجمهور'],

@@ -6,7 +6,9 @@ test('Arabic discovery uses the catalog, combines filters, and preserves the que
   await page.goto('/app/home')
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl')
   await expect(page.getByRole('heading', { level: 1, name: 'الرئيسية' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'الحلقة الثانية مع سيف الدين' })).toBeVisible()
+  // Home opens with the episodes newest to MUFTARAQ, not a single featured episode.
+  const recent = page.getByRole('region', { name: 'أُضيف حديثًا' })
+  await expect(recent.getByRole('link', { name: 'الحلقة الثانية مع سيف الدين' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'تابع الاستماع' })).toHaveCount(0)
   await expect(page.getByRole('meter')).toHaveAttribute('aria-valuenow', '1800')
   expect(await hasOverflow(page)).toBe(false)
@@ -29,7 +31,7 @@ test('Arabic discovery uses the catalog, combines filters, and preserves the que
   await page.getByRole('button', { name: 'مسح البحث' }).press('Space')
   await expect(search).toHaveValue('')
   await expect(search).toBeFocused()
-  await expect(page.getByRole('link', { name: 'تفاصيل الحلقة' })).toHaveAttribute('href', '/app/content/CC-WMEG-02')
+  await expect(recent.getByRole('link', { name: 'الحلقة الثانية مع سيف الدين' })).toHaveAttribute('href', '/app/content/CC-WMEG-02')
 })
 
 test.describe('English Home', () => {
@@ -68,7 +70,7 @@ test.describe('English Home', () => {
     await expect(page.getByRole('button', { name: /send/i })).toHaveCount(0)
   })
 
-  test('featured play uses one audio element, persists progress, and resumes from Home', async ({ page }) => {
+  test('play from Recently added uses one audio element, persists progress, and resumes from Home', async ({ page }) => {
     await page.addInitScript(() => {
       const state = Object.assign(window, { auditAudio: [] as HTMLAudioElement[] })
       window.Audio = new Proxy(window.Audio, {
@@ -85,8 +87,8 @@ test.describe('English Home', () => {
     })
 
     await page.goto('/app/home')
-    const featured = page.getByRole('article', { name: 'Episode 2 with Seif El-Din' })
-    await expect(featured.getByRole('heading')).toBeVisible()
+    const featured = page.getByRole('region', { name: 'Recently added' })
+    await expect(featured.getByRole('link', { name: 'Episode 2 with Seif El-Din' })).toBeVisible()
     expect((await audio()).count).toBe(0)
     await featured.getByRole('button', { name: 'Listen: Episode 2 with Seif El-Din' }).click()
     await expect(page).toHaveURL(/\/app\/player$/)
@@ -136,7 +138,7 @@ test.describe('English Home', () => {
     await page.evaluate(() => window.dispatchEvent(new Event('focus')))
     await expect(meter).toHaveAttribute('aria-valuenow', '2')
     await expect(page.getByText('Your daily listening balance is running low.')).toBeVisible()
-    await page.getByRole('article', { name: 'Episode 2 with Seif El-Din' }).getByRole('button', { name: /Listen:/ }).click()
+    await page.getByRole('region', { name: 'Recently added' }).getByRole('button', { name: 'Listen: Episode 2 with Seif El-Din' }).click()
     await expect(page).toHaveURL(/\/app\/player$/)
     await expect(page.getByText(/free listening time is used up/)).toBeVisible()
     await page.goBack()

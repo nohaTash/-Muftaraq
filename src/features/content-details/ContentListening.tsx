@@ -1,11 +1,15 @@
+import { useState } from 'react'
 import { ArrowUpRight, CircleCheck, Play, RotateCcw, ScrollText } from 'lucide-react'
 import { Button, ButtonLink, buttonClasses } from '@/components/ui/Button'
 import { getBranchGraph } from '@/features/branching/branchingEngine'
+import { audioEngine } from '@/features/player/audioEngine'
+import { ListeningPathTabs } from '@/features/player/ListeningPathTabs'
 import { formatClock, segmentAt } from '@/features/player/listeningMath'
 import { usePlayer } from '@/features/player/playerStore'
 import { useLocalized } from '@/hooks/useLocalized'
 import { useT } from '@/hooks/useT'
 import { paths } from '@/routes/paths'
+import type { ListeningMode } from '@/types/listening'
 import { canPlayContent, type Content } from '@/types/media'
 import { cn } from '@/utils/cn'
 import { segmentCoverage } from './detailsData'
@@ -17,6 +21,13 @@ export function ContentPlaybackActions({ content, playback }: { content: Content
   const t = useT()
   const { history, historyFailed, playFailed, pending, playing, quotaReached, start } = playback
   const readAction = content.text ? <a href="#details-full-text" className={buttonClasses('secondary', 'md', 'max-w-full whitespace-normal!')}><ScrollText aria-hidden="true" />{t('details.read')}</a> : null
+  // Normal vs interactive path, for episodes with linked deeper episodes. While this episode is loaded the player's mode is the truth.
+  const deep = !getBranchGraph(content) && Boolean(content.deepDives?.length)
+  const engineMode = usePlayer((s) => (s.contentId === content.id ? s.branch.mode : null))
+  const [chosen, setChosen] = useState<ListeningMode>('free')
+  const pathMode = engineMode ?? chosen
+  const choosePath = (mode: ListeningMode) => { setChosen(mode); if (engineMode) audioEngine.setMode(mode) }
+  const withPath = (options?: Parameters<typeof start>[0]) => (deep ? { ...options, mode: pathMode } : options)
   if (!canPlayContent(content)) {
     return readAction ? (
       <div className="mt-4">{readAction}</div>
@@ -36,16 +47,17 @@ export function ContentPlaybackActions({ content, playback }: { content: Content
   const graph = getBranchGraph(content)
   return (
     <div className="mt-4">
+      {deep ? <div className="mb-3"><ListeningPathTabs value={pathMode} onChange={choosePath} /></div> : null}
       <div className="flex flex-wrap items-center gap-2" aria-busy={pending || undefined}>
         {playing ? (
           <ButtonLink to={paths.app.player} className="max-w-full whitespace-normal!">{t('player.open')}<ArrowUpRight className="rtl:-scale-x-100" aria-hidden="true" /></ButtonLink>
         ) : (
-          <Button className="max-w-full whitespace-normal!" disabled={pending || quotaReached || !ready} onClick={() => void start(progress?.completed ? { fromStart: true } : undefined)}>
+          <Button className="max-w-full whitespace-normal!" disabled={pending || quotaReached || !ready} onClick={() => void start(withPath(progress?.completed ? { fromStart: true } : undefined))}>
             {progress?.completed ? <RotateCcw aria-hidden="true" /> : <Play fill="currentColor" aria-hidden="true" />}
             <span className="min-w-0 [overflow-wrap:anywhere]">{canResume && progress ? <>{t('content.resume')} <bdi>{formatClock(progress.positionMs)}</bdi></> : t(progress?.completed ? 'details.replay' : 'content.play')}</span>
           </Button>
         )}
-        {canResume || playing ? <Button variant="secondary" className="max-w-full whitespace-normal!" disabled={pending || quotaReached} onClick={() => void start({ fromStart: true })}><RotateCcw aria-hidden="true" /><span className="min-w-0 [overflow-wrap:anywhere]">{t('content.fromStart')}</span></Button> : null}
+        {canResume || playing ? <Button variant="secondary" className="max-w-full whitespace-normal!" disabled={pending || quotaReached} onClick={() => void start(withPath({ fromStart: true }))}><RotateCcw aria-hidden="true" /><span className="min-w-0 [overflow-wrap:anywhere]">{t('content.fromStart')}</span></Button> : null}
         {graph && !playing ? <Button variant="secondary" className="max-w-full whitespace-normal!" disabled={pending || quotaReached || !ready}
           onClick={() => void start({ mode: 'interactive' })}>{t('player.mode.interactive')}</Button> : null}
         {readAction}

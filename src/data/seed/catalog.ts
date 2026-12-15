@@ -1,3 +1,4 @@
+import { ingestedContents, ingestedPrograms, withChapterTitles } from '@/data/knowledge/ingestedCatalog'
 import type { Category, Content, ContentSegment, Program } from '@/types/media'
 
 /**
@@ -25,7 +26,7 @@ export const seedCategories: Category[] = [
   { id: 'knowledge', title: { ar: 'المعرفة الحرة', en: 'Free knowledge' } },
 ]
 
-export const seedPrograms: Program[] = [
+const basePrograms: Program[] = [
   {
     id: 'PRG-WMEG',
     workspaceId: 'WS-001',
@@ -60,6 +61,9 @@ export const seedPrograms: Program[] = [
   },
 ]
 
+/** Programs of real episodes added through the knowledge pipeline are appended. */
+export const seedPrograms: Program[] = [...basePrograms, ...ingestedPrograms(basePrograms)]
+
 const MIN = 60_000
 
 /** Exact duration of the extracted MP3 (measured: 1494.613 s). */
@@ -83,13 +87,15 @@ const fictional = (
   description: Content['description'],
 ): Content => ({ id, versionId: `${id}-v1`, programId, type, title, description, audio: null, segments: [], origin: 'fictional' })
 
-export const seedContents: Content[] = [
+const baseContents: Content[] = [
   {
     id: 'CC-WMEG-02',
     versionId: 'CC-WMEG-02-v1',
     programId: 'PRG-WMEG',
     type: 'traditional',
     language: 'ar',
+    // Date it joined MUFTARAQ (first commit of its audio), not the original publication date.
+    platformPublishedAt: '2026-12-11T14:51:13+03:00',
     title: {
       ar: 'الحلقة الثانية مع سيف الدين',
       en: 'Episode 2 with Seif El-Din',
@@ -166,6 +172,9 @@ export const seedContents: Content[] = [
   ),
 ]
 
+/** Real episodes added through scripts/knowledge are appended (see src/data/knowledge). */
+export const seedContents: Content[] = withChapterTitles([...baseContents, ...ingestedContents(baseContents)])
+
 /**
  * Integrity checks (spec ch.10/17: validate references, timing and rights).
  * Returns a list of problems; empty = valid.
@@ -184,7 +193,9 @@ export function validateCatalog(contents = seedContents, programs = seedPrograms
     if (!programIds.has(c.programId)) problems.push(`${c.id}: unknown program ${c.programId}`)
     if (c.audio) {
       const l = c.audio.license
-      if (!l.name || !l.url || !l.sourceUrl || !l.author.ar) problems.push(`${c.id}: incomplete licence/attribution`)
+      // Unconfirmed-rights media (local testing only) must still name its owner; public licence links may be absent.
+      const unconfirmed = c.audio.rights === 'unconfirmed'
+      if (!l.name || !l.author.ar || (!unconfirmed && (!l.url || !l.sourceUrl))) problems.push(`${c.id}: incomplete licence/attribution`)
       if (c.origin === 'fictional') problems.push(`${c.id}: fictional content must not have real audio`)
     }
     if (c.audio && c.segments.length > 0) {

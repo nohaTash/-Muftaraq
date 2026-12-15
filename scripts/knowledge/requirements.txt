@@ -1,0 +1,12 @@
+# Knowledge pipeline (ingest_episode.py + build_index.py). Prebuilt wheels only:
+#   py -3.13 -m venv .venv-knowledge
+#   .venv-knowledge/Scripts/python.exe -m pip install --only-binary=:all: -r scripts/knowledge/requirements.txt
+# Verified 2026-12-14 on Windows / Python 3.13. (scripts/requirements-transcription.txt pins
+# huggingface-hub==2.7.0, which conflicts with tokenizers on 3.13 and forces Rust source builds.)
+faster-whisper==1.2.1
+av>=14
+numpy==2.5.5
+onnxruntime==1.32.0
+fastembed==0.9.1
+tokenizers==0.23.3
+huggingface-hub==1.33.0

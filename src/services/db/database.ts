@@ -4,9 +4,16 @@
  * (spec ch.18: "Repository layer isolates persistence").
  */
 export const DB_NAME = 'muftaraq'
-export const DB_VERSION = 2
+export const DB_VERSION = 5
 
-export type StoreName = 'sessions' | 'intervals' | 'progress' | 'balance' | 'branchCheckpoints' | 'deferred'
+export type StoreName =
+  | 'sessions' | 'intervals' | 'progress' | 'balance' | 'branchCheckpoints' | 'deferred'
+  // v3 — personal knowledge memory
+  | 'savedItems' | 'discoveries' | 'dismissedSuggestions'
+  // v4 — deep dives the listener postponed ("deferred path")
+  | 'laterDives'
+  // v5 — moves between episodes taken through a fork (the personal path)
+  | 'transitions'
 
 let dbPromise: Promise<IDBDatabase> | null = null
 
@@ -25,6 +32,18 @@ export function openDatabase(): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains('balance')) db.createObjectStore('balance', { keyPath: 'date' })
       if (!db.objectStoreNames.contains('branchCheckpoints')) db.createObjectStore('branchCheckpoints', { keyPath: 'sessionId' })
       if (!db.objectStoreNames.contains('deferred')) db.createObjectStore('deferred', { keyPath: 'id' })
+      // v3: added stores only — existing v2 data is untouched.
+      if (!db.objectStoreNames.contains('savedItems')) {
+        const saved = db.createObjectStore('savedItems', { keyPath: 'id' })
+        saved.createIndex('byDedupe', 'dedupeKey', { unique: true })
+        saved.createIndex('byContent', 'contentId')
+      }
+      if (!db.objectStoreNames.contains('discoveries')) db.createObjectStore('discoveries', { keyPath: 'relationId' })
+      if (!db.objectStoreNames.contains('dismissedSuggestions')) db.createObjectStore('dismissedSuggestions', { keyPath: 'id' })
+      // v4: one added store — nothing else changes.
+      if (!db.objectStoreNames.contains('laterDives')) db.createObjectStore('laterDives', { keyPath: 'id' })
+      // v5: one added store.
+      if (!db.objectStoreNames.contains('transitions')) db.createObjectStore('transitions', { keyPath: 'id', autoIncrement: true })
     }
     request.onsuccess = () => {
       const db = request.result

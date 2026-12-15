@@ -23,7 +23,11 @@ describe('Home catalog discovery', () => {
 
   it('omits undated episodes from Recently Added and orders verified platform dates', () => {
     const contents = catalogRepository.listContents()
-    expect(recentlyPublished(contents)).toEqual([])
+    // Only real episodes carry the date they joined MUFTARAQ; demo records stay out of Recently Added.
+    const recent = recentlyPublished(contents)
+    expect(recent.length).toBeGreaterThan(0)
+    expect(recent.every((content) => content.origin === 'real' && Number.isFinite(Date.parse(content.platformPublishedAt!)))).toBe(true)
+    expect(recent.map((content) => Date.parse(content.platformPublishedAt!))).toEqual(recent.map((content) => Date.parse(content.platformPublishedAt!)).toSorted((a, b) => b - a))
     const dated = [
       { ...contents[0], platformPublishedAt: '2026-12-08T10:00:00Z' },
       { ...contents[1], platformPublishedAt: '2026-12-09T10:00:00Z' },

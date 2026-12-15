@@ -26,9 +26,10 @@ describe('seed catalog', () => {
     expect(problems).toContain('EP-001: unknown program PRG-NOPE')
   })
 
-  it('only the real CC-licensed episode is playable; fictional records have no audio', () => {
+  it('only real CC-licensed episodes are playable; fictional records have no audio', () => {
     const playable = seedContents.filter((c) => c.audio)
-    expect(playable.map((c) => c.id)).toEqual(['CC-WMEG-02'])
+    expect(playable.map((c) => c.id)).toEqual(['CC-WMEG-02', 'CC-WMEG-01'])
+    expect(playable.every((c) => c.origin === 'real' && c.audio?.license.name === 'CC BY-SA 4.0')).toBe(true)
     expect(playable[0].origin).toBe('real')
     expect(playable[0].audio?.license.name).toBe('CC BY-SA 4.0')
     expect(seedContents.filter((c) => c.origin === 'fictional').every((c) => c.audio === null)).toBe(true)

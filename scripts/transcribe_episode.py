@@ -67,20 +67,25 @@ def decode_mp3(audio):
     return waveform
 
 
-def write_exports(output, transcript):
+def write_exports(
+    output,
+    transcript,
+    title="الحلقة الثانية مع سيف الدين",
+    attribution="ولاء، مجموعة مستخدمي ويكيميديا في مصر",
+    license_name="CC BY-SA 4.0",
+):
     cues = transcript["cues"]
     captions = {
         "srt": [""],
         "vtt": [
-            "WEBVTT\n\nNOTE تفريغ آلي غير مراجع. "
-            "CC BY-SA 4.0 · ولاء، مجموعة مستخدمي ويكيميديا في مصر\n\n"
+            f"WEBVTT\n\nNOTE تفريغ آلي غير مراجع. {license_name} · {attribution}\n\n"
         ],
     }
     readable = [
-        "# تفريغ آلي غير مراجع — الحلقة الثانية مع سيف الدين\n",
+        f"# تفريغ آلي غير مراجع — {title}\n",
         "التوقيت بحسب ملف MP3 المحلي. تشير علامة [مراجعة مطلوبة] إلى مقطع "
         "نبّه إليه التفريغ الآلي. أسماء المتحدثين داخل النص جزء من التفريغ فقط.\n",
-        "المصدر ولاء، مجموعة مستخدمي ويكيميديا في مصر. CC BY-SA 4.0.\n",
+        f"المصدر {attribution}. {license_name}.\n",
     ]
     for index, cue in enumerate(cues, 1):
         start, end = cue["startMs"], cue["endMs"]

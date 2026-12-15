@@ -1,0 +1,113 @@
+import { useEffect, useId, useState } from 'react'
+import { Link } from 'react-router'
+import { GitFork, Route } from 'lucide-react'
+import { ContentCover } from '@/features/content/ContentCover'
+import { formatClock } from '@/features/player/listeningMath'
+import { usePlayer } from '@/features/player/playerStore'
+import { useLocalized } from '@/hooks/useLocalized'
+import { useT } from '@/hooks/useT'
+import { paths } from '@/routes/paths'
+import { transitionRepository } from '@/services/repositories/branchingRepository'
+import { catalogRepository } from '@/services/repositories/catalogRepository'
+import { knowledgeRepository } from '@/services/repositories/knowledgeRepository'
+import { cn } from '@/utils/cn'
+import { buildJourneys, type PathJourney, type PathStop } from './personalPathData'
+
+const SHOWN = 3
+
+/**
+ * "Your path": only the journeys the listener really took — episodes linked by the
+ * "go deeper" forks they followed. Stored on this device only.
+ */
+export function PersonalPath() {
+  const t = useT()
+  const id = useId()
+  const revision = usePlayer((s) => s.deferredRevision)
+  const listening = usePlayer((s) => s.transport === 'playing')
+  const [journeys, setJourneys] = useState<PathJourney[]>()
+  const [failed, setFailed] = useState(false)
+  const [all, setAll] = useState(false)
+
+  useEffect(() => {
+    let current = true
+    void Promise.all([knowledgeRepository.listAllIntervals(), knowledgeRepository.listSaved(), transitionRepository.list()])
+      .then(([intervals, saved, transitions]) => {
+        if (current) setJourneys(buildJourneys((contentId) => catalogRepository.getContent(contentId), intervals, saved, transitions))
+      }, () => { if (current) setFailed(true) })
+    return () => { current = false }
+  }, [revision, listening])
+
+  const visible = journeys && !all ? journeys.slice(0, SHOWN) : journeys
+
+  return (
+    <section aria-labelledby={id} data-testid="personal-path" className="border-t border-line pt-5">
+      <h2 id={id} className="flex items-center gap-2 text-h2 text-ink"><Route className="size-5 text-accent-ink" aria-hidden="true" />{t('path.mine.title')}</h2>
+      <p className="mt-1 max-w-[60ch] text-small text-ink-muted">{t('path.mine.body')}</p>
+
+      {failed ? <p role="status" className="mt-3 text-small text-error-ink">{t('home.progressUnavailable')}</p> : null}
+      {journeys && !journeys.length && !failed ? <p className="mt-3 text-small text-ink-muted">{t('path.mine.empty')}</p> : null}
+
+      {visible?.map((journey) => (
+        <ol key={journey.stops[0].content.id + journey.lastAt} data-testid="path-journey" className="mt-4">
+          {journey.stops.map((stop, index) => <Stop key={stop.content.id + index} stop={stop} first={index === 0} last={index === journey.stops.length - 1} />)}
+        </ol>
+      ))}
+      {journeys && !all && journeys.length > SHOWN ? (
+        <button type="button" onClick={() => setAll(true)} className="min-h-11 text-small text-accent-ink underline underline-offset-2">{t('path.mine.all')} ({journeys.length})</button>
+      ) : null}
+    </section>
+  )
+}
+
+function Stop({ stop, first, last }: { stop: PathStop; first: boolean; last: boolean }) {
+  const t = useT()
+  const pick = useLocalized()
+  const program = catalogRepository.getProgram(stop.content.programId)
+  const total = stop.content.audio?.durationMs ?? 0
+  const pct = total > 0 ? Math.min(100, (stop.heardMs / total) * 100) : 0
+  const via = stop.arrivedVia
+  const from = via && catalogRepository.getContent(via.fromContentId)
+  const dive = via && from?.deepDives?.find((item) => item.id === via.diveId)
+
+  return (
+    <li className="relative ps-10" data-testid="path-stop">
+      {/* the path: brand gradient line from stop to stop, a ring on each stop */}
+      {!last ? <span aria-hidden="true" className="absolute top-5 bottom-0 start-[0.9rem] w-0.5 rounded-full bg-gradient-to-b from-brand-violet to-brand-rose opacity-70" /> : null}
+      {!first ? <span aria-hidden="true" className="absolute -top-1 h-6 start-[0.9rem] w-0.5 bg-gradient-to-b from-brand-rose to-brand-violet opacity-70" /> : null}
+      <span aria-hidden="true" className={cn('absolute top-4 start-2 size-4 rounded-full border-[2.5px] bg-canvas', last ? 'border-brand-rose' : 'border-brand-violet')} />
+
+      {via ? (
+        <p className="mb-1.5 flex items-center gap-1.5 text-caption font-medium text-accent-ink">
+          <GitFork className="size-3.5 shrink-0" aria-hidden="true" />
+          <span>{t('path.mine.forked')} <bdi dir="ltr" className="tabular-nums">{formatClock(via.fromMs)}</bdi>{dive ? <> · {pick(dive.topic)}</> : null}</span>
+        </p>
+      ) : null}
+
+      <article className="mb-4 flex min-w-0 gap-3 rounded-md border border-line bg-surface p-3 sm:p-4">
+        <ContentCover artworkId={stop.content.id} tone={program?.tone} className="size-12 shrink-0 rounded-sm" />
+        <div className="min-w-0 flex-1">
+          <Link to={paths.app.content(stop.content.id)} className="text-body font-medium text-ink hover:text-accent-ink">{pick(stop.content.title)}</Link>
+          {program ? <p className="text-caption text-ink-muted">{pick(program.title)}</p> : null}
+          <div className="mt-2 flex items-center gap-2">
+            <span className="h-1 min-w-0 flex-1 overflow-hidden rounded-full bg-elevated"><span className="brand-path block h-full rounded-full" style={{ width: `${pct}%` }} /></span>
+            <span className="shrink-0 text-caption text-ink-muted tabular-nums">
+              {t('path.mine.heard').replace('{heard}', formatClock(stop.heardMs)).replace('{total}', formatClock(total))}
+            </span>
+          </div>
+          {stop.sections.length ? (
+            <div className="mt-2">
+              <p className="text-caption text-ink-muted">{t('path.mine.sections')}</p>
+              <ul className="mt-1 flex flex-wrap gap-1.5">
+                {stop.sections.slice(0, 3).map((section) => (
+                  <li key={section.id} className="max-w-full truncate rounded-xs bg-elevated px-2 py-0.5 text-caption text-ink">{pick(section.title)}</li>
+                ))}
+                {stop.sections.length > 3 ? <li className="px-1 py-0.5 text-caption text-ink-muted">+{stop.sections.length - 3}</li> : null}
+              </ul>
+            </div>
+          ) : null}
+          {stop.saved ? <p className="mt-2 text-caption text-accent-ink">{t('path.mine.saved').replace('{n}', String(stop.saved))}</p> : null}
+        </div>
+      </article>
+    </li>
+  )
+}

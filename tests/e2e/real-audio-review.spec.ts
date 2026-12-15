@@ -105,6 +105,8 @@ for (const point of episodeDraft.forks) {
     expect(returnEvidence.at(-1)?.endMs).toBe(choice.endMs)
     const original = evidence.filter((interval) => !interval.branch)
     expect(original.every((interval) => interval.endMs - interval.startMs < 10_000)).toBe(true)
+    // The source reference now sits folded under the media; open it to check the attribution link.
+    await page.getByText('Source and licence', { exact: true }).click()
     await expect(page.getByRole('link', { name: 'Open the original file' })).toHaveAttribute('href', /commons\.wikimedia\.org/)
   })
 }

@@ -65,7 +65,7 @@ function ContentDetails({ content, returnTo }: { content: Content; returnTo: str
         knowledge={<ContentKnowledge content={content} categories={categories} />}
         related={<ContentRelated content={content} />}
       />
-      {getBranchGraph(content) ? <DeferredExploration contentId={content.id} /> : null}
+      {getBranchGraph(content) || content.deepDives?.length ? <DeferredExploration contentId={content.id} /> : null}
       <ContentAssistantEntry content={content} />
     </article>
   )
