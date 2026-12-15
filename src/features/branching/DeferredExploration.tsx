@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
-import { GitFork, Layers } from 'lucide-react'
+import { GitFork } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { audioEngine } from '@/features/player/audioEngine'
 import { coveredMs, formatClock } from '@/features/player/listeningMath'
@@ -8,22 +8,19 @@ import { usePlayer } from '@/features/player/playerStore'
 import { useLocalized } from '@/hooks/useLocalized'
 import { useT } from '@/hooks/useT'
 import { paths } from '@/routes/paths'
-import { deferredRepository, laterDiveRepository, transitionRepository, type LaterDive } from '@/services/repositories/branchingRepository'
-import { useListenAt } from '@/features/knowledge/components'
+import { deferredRepository, dismissLegacyDeferral, importLegacyDeferrals, type LaterDive } from '@/services/repositories/branchingRepository'
 import { catalogRepository } from '@/services/repositories/catalogRepository'
 import type { DeferredFork } from '@/types/branching'
 import { getBranchGraph } from './branchingEngine'
 
-export function DeferredExploration({ contentId }: { contentId?: string }) {
+export function DeferredExploration({ contentId, originSessionId }: { contentId?: string; originSessionId?: string }) {
   const t = useT()
   const pick = useLocalized()
   const navigate = useNavigate()
   const id = useId()
   const revision = usePlayer((state) => state.deferredRevision)
   const [records, setRecords] = useState<DeferredFork[]>()
-  // Deep dives kept for later from the interactive path's forks (same section, own store).
   const [later, setLater] = useState<LaterDive[]>()
-  const listenAt = useListenAt()
   const location = useLocation()
   const focus = (location.state as { focus?: string } | null)?.focus === 'deferred'
   const section = useRef<HTMLElement>(null)
@@ -32,14 +29,15 @@ export function DeferredExploration({ contentId }: { contentId?: string }) {
 
   useEffect(() => {
     let current = true
-    void deferredRepository.list().then((rows) => {
-      if (current) setRecords(rows.filter((record) => !record.dismissed && (!contentId || record.contentId === contentId)))
-    }, () => { if (current) setFailed(true) })
-    void laterDiveRepository.list().then((rows) => {
-      if (current) setLater(rows.filter((row) => !contentId || row.contentId === contentId).toSorted((a, b) => b.savedAt.localeCompare(a.savedAt)))
-    }, () => { if (current) setFailed(true) })
+    void importLegacyDeferrals().then(async (unavailable) => {
+      const rows = await deferredRepository.list()
+      if (!current) return
+      setRecords(rows.filter((record) => !record.dismissed && (!contentId || record.contentId === contentId) &&
+        (!originSessionId || record.originSessionId === originSessionId)))
+      setLater(originSessionId ? [] : unavailable.filter((row) => !contentId || row.contentId === contentId).toSorted((a, b) => b.savedAt.localeCompare(a.savedAt)))
+    }).catch(() => { if (current) setFailed(true) })
     return () => { current = false }
-  }, [contentId, revision])
+  }, [contentId, originSessionId, revision])
 
   // Arriving from a fork's "Deferred path" button: bring this section into view once its items are loaded.
   useEffect(() => {
@@ -61,26 +59,14 @@ export function DeferredExploration({ contentId }: { contentId?: string }) {
       {later?.map((item) => {
         const content = catalogRepository.getContent(item.contentId)
         const dive = content?.deepDives?.find((candidate) => candidate.id === item.id)
-        const target = dive && catalogRepository.getContent(dive.targetContentId)
         return (
           <article key={item.id} data-testid="later-dive" className="mt-3 rounded-md border border-line bg-surface p-4">
             {content ? <Link to={paths.app.content(content.id)} className="text-small text-accent-ink underline">{pick(content.title)}</Link> : null}
-            {dive && target ? (
-              <>
-                <h3 className="mt-1 text-h4 text-ink">{pick(dive.topic)}</h3>
-                <p className="mt-1 text-caption text-ink-muted">{t('path.later')} · <bdi dir="ltr" className="tabular-nums">{formatClock(item.atMs)}</bdi></p>
-                <Button variant="ghost" className="mt-1 max-w-full px-0 whitespace-normal! text-start text-accent-ink" disabled={busy}
-                  onClick={() => void act(async () => {
-                    await transitionRepository.add({ fromContentId: item.contentId, fromMs: item.atMs, toContentId: target.id, toMs: dive.targetStartMs, diveId: dive.id, at: new Date().toISOString() }).catch(() => {})
-                    await listenAt(target.id, dive.targetStartMs)
-                  })}>
-                  <Layers aria-hidden="true" />{t('k.deep.watch')}: {pick(target.title)}
-                </Button>
-              </>
-            ) : <p className="mt-2 text-small text-ink-muted">{t('branch.unavailable')}</p>}
+            {dive ? <h3 className="mt-1 text-h4 text-ink">{pick(dive.topic)}</h3> : null}
+            <p className="mt-2 text-small text-ink-muted">{t('branch.unavailable')}</p>
             <Button variant="ghost" className="max-w-full px-0 whitespace-normal!" disabled={busy}
               onClick={() => void act(async () => {
-                await laterDiveRepository.remove(item.id)
+                await dismissLegacyDeferral(item.id)
                 setLater((rows) => rows?.filter((row) => row.id !== item.id))
               })}>{t('home.dismissDeferred')}</Button>
           </article>

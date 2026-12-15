@@ -1,11 +1,11 @@
 import { catalogRepository } from '@/services/repositories/catalogRepository'
 import { listeningRepository } from '@/services/repositories/listeningRepository'
 import { branchingRepository, deferredRepository } from '@/services/repositories/branchingRepository'
-import { activeClip, afterClip, crossedForks, emptyBranchSession, encounterFork, getBranchGraph, resolveFork, restoreBranch } from '@/features/branching/branchingEngine'
+import { activeClip, afterClip, clipIdentity, crossedForks, emptyBranchSession, encounterFork, getBranchGraph, resolveClipSource, resolveFork, restoreBranch } from '@/features/branching/branchingEngine'
 import { usePreferences } from '@/stores/preferencesStore'
-import type { ActiveBranch, BranchGraph, ForkChoice, ForkDecision, ForkPoint } from '@/types/branching'
-import type { ListeningInterval, ListeningMode } from '@/types/listening'
-import { canPlayContent, type Content } from '@/types/media'
+import type { ActiveBranch, BranchCheckpoint, BranchGraph, ForkChoice, ForkDecision, ForkPoint } from '@/types/branching'
+import type { LearningEvent, ListeningInterval, ListeningMode, ListeningSession, PlaybackProgress, SessionEvidence } from '@/types/listening'
+import { canPlayContent, mediaSourceUrl, type Content, type MediaAsset } from '@/types/media'
 import {
   CHECKPOINT_MS,
   FREE_DAILY_ALLOWANCE_MS,
@@ -15,9 +15,8 @@ import {
 } from './listeningMath'
 import { usePlayer, type PauseReason } from './playerStore'
 
-/** Interactive mode exists when the episode has authored branches or authored "go deeper" links. */
 export function supportsInteractive(content?: Content | null) {
-  return Boolean(getBranchGraph(content ?? undefined) || content?.deepDives?.length)
+  return Boolean(getBranchGraph(content ?? undefined))
 }
 
 function newBalance(date = localDateKey()) {
@@ -25,7 +24,6 @@ function newBalance(date = localDateKey()) {
 }
 
 type MediaKind = 'audio' | 'video'
-const mediaKindOf = (content: Content): MediaKind => (content.audio?.video ? 'video' : 'audio')
 
 interface StartOptions {
   fromStart?: boolean
@@ -52,7 +50,7 @@ class AudioEngine {
   private mediaKind: MediaKind = 'audio'
   private content: Content | null = null
   /** The interval currently being played, if any. */
-  private open: { startMs: number; wallStart: number } | null = null
+  private open: { startMs: number; wallStart: number; consent: boolean } | null = null
   private lastTickWall = 0
   private lastCheckpointWall = 0
   private balance = newBalance()
@@ -69,7 +67,18 @@ class AudioEngine {
   private decisionTimer: number | undefined
   private deadline: number | undefined
   private deferredWrites = Promise.resolve()
-  private transientEvidence: ListeningInterval[] = []
+  private readonly sessions = new Map<string, ListeningSession>()
+  private readonly progress = new Map<string, PlaybackProgress>()
+  private readonly branchSnapshots = new Map<string, BranchCheckpoint>()
+  private readonly intervals = new Map<string, ListeningInterval[]>()
+  private readonly events = new Map<string, LearningEvent[]>()
+  private readonly remembered = new Set<string>()
+  private order = 0
+  private visit: number | undefined
+  private entering: 'original' | 'clip' | 'return' = 'original'
+  private playRequest = 0
+  private expectedSource = ''
+  private cleanupInstalled = false
 
   private set = usePlayer.setState
   private get = usePlayer.getState
@@ -82,32 +91,28 @@ class AudioEngine {
     this.initPromise ??= (async () => {
       await this.refreshBalance()
       const candidates = (await listeningRepository.listProgress())
-        .filter((p) => !p.completed)
         .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-      window.addEventListener('pagehide', (event) => {
-        this.suspendDecision()
-        if (this.audio) this.setPosition(this.mediaMs())
-        if (!event.persisted) this.stopCounting()
-        this.saveCheckpoint()
-      })
+      this.installLifecycle()
       for (const last of candidates) {
         const content = catalogRepository.getContent(last.contentId)
         if (!canPlayContent(content)) continue
         const session = await listeningRepository.getSession(last.sessionId)
         if (session?.contentId !== content.id || session.versionId !== content.versionId) continue
+        const graph = getBranchGraph(content)
+        const saved = graph ? await branchingRepository.get(last.sessionId) : undefined
+        if (!usePreferences.getState().listeningHistory && !saved?.branch.remember) continue
+        if (last.completed && !saved?.branch.pathCompleted) continue
         this.content = content
-        this.graph = getBranchGraph(content)
-        const saved = this.graph ? await branchingRepository.get(last.sessionId) : undefined
+        this.graph = graph
         const branch = saved && restoreBranch(content, saved, last.sessionId)
         const rate = branch && saved ? saved.rate : PLAYBACK_RATES.find((value) => value === last.rate) ?? 1
         const current = branch && activeClip(this.graph, branch.active)
         const originalMs = branch && saved ? saved.originalMs : last.positionMs
         const positionMs = current && saved ? saved.positionMs : originalMs
         this.seen = new Set(branch ? branch.decisions.map((decision) => decision.forkId) : [])
-        const a = this.element(mediaKindOf(content))
-        a.src = current ? current.clip.media.url : content.audio.url
-        a.playbackRate = rate
-        a.currentTime = positionMs / 1000
+        this.sessions.set(session.id, session)
+        if (branch?.remember) this.remembered.add(session.id)
+        await this.restoreOrder(session.id)
         this.set({
           contentId: content.id,
           sessionId: last.sessionId,
@@ -118,8 +123,9 @@ class AudioEngine {
           boundEndMs: current ? current.clip.endMs : null,
           durationMs: current ? current.clip.media.durationMs : content.audio.durationMs,
           rate,
-          branch: branch || { ...emptyBranchSession(), mode: !this.graph && content.deepDives?.length ? session.mode : 'free' },
+          branch: branch || emptyBranchSession(),
         })
+        this.setMedia(current?.clip.media ?? content.audio, positionMs, current ? 'clip' : 'original')
         break
       }
     })().catch((error: unknown) => {
@@ -129,7 +135,23 @@ class AudioEngine {
     return this.initPromise
   }
 
-  refreshBalance() {
+  private installLifecycle() {
+    if (this.cleanupInstalled) return
+    this.cleanupInstalled = true
+    window.addEventListener('pagehide', () => {
+      this.suspendDecision()
+      if (this.audio) this.setPosition(this.mediaMs())
+      this.pause('context-switch')
+      this.saveCheckpoint()
+    })
+    usePreferences.subscribe((current, previous) => {
+      if (current.listeningHistory === previous.listeningHistory || !this.open) return
+      this.stopCounting()
+      if (this.audio && !this.audio.paused && !this.audio.seeking) this.openInterval()
+    })
+  }
+
+  refreshBalance(force = false) {
     const date = localDateKey()
     if (this.balance.date !== date) {
       if (this.open) this.countUsage()
@@ -138,6 +160,7 @@ class AudioEngine {
       this.balanceRead = null
       this.set({ usedTodayMs: null, balanceUnavailable: false })
     }
+    if (force && this.balance.savingMs === 0) this.balanceRead = null
     const balance = this.balance
     this.balanceRead ??= listeningRepository.getBalance(date).then(({ usedMs }) => {
       balance.savedMs = usedMs
@@ -162,6 +185,7 @@ class AudioEngine {
       // Switching between audio and video content: release the previous element completely.
       const previous = this.audio
       this.stopCounting()
+      this.audio = null
       previous.pause()
       previous.removeAttribute('src')
       previous.load()
@@ -170,17 +194,28 @@ class AudioEngine {
     this.mediaKind = kind
     const a: HTMLMediaElement = kind === 'video' ? createVideoElement() : new Audio()
     // Events from a released element must never change the current state.
-    const on = (type: string, listener: () => void) => a.addEventListener(type, () => { if (this.audio === a) listener() })
+    const on = (type: string, listener: () => void) => a.addEventListener(type, () => {
+      if (this.audio === a && (!a.currentSrc || a.currentSrc === this.expectedSource)) listener()
+    })
     a.preload = 'metadata'
     on('loadedmetadata', () => {
-      if (Number.isFinite(a.duration)) this.set({ durationMs: Math.round(a.duration * 1000) })
+      if (!Number.isFinite(a.duration)) return
+      const durationMs = Math.round(a.duration * 1000)
+      const { boundEndMs, branch, positionMs } = this.get()
+      if (branch.active && (durationMs + 150 < (boundEndMs ?? 0) || positionMs >= durationMs)) {
+        this.markUnavailable()
+        return
+      }
+      this.set({ durationMs })
     })
     on('playing', () => {
+      if (a.paused || a.seeking || this.get().branch.pending || this.get().branch.unavailable) return
+      this.beginVisit()
       this.openInterval()
       this.set({ transport: 'playing', pauseReason: null })
     })
     on('pause', () => {
-      if (a.ended || !a.paused || this.get().transport === 'loading') return
+      if (a.ended || !a.paused || this.get().transport === 'loading' || this.get().transport === 'ended') return
       this.stopCounting()
       // A pause from outside our controls (e.g. headset button) counts as a user pause.
       this.setPosition(this.mediaMs())
@@ -193,14 +228,19 @@ class AudioEngine {
       this.set({ transport: 'buffering' })
     })
     on('seeking', () => {
-      if (this.get().branch.pathCompleted) return
+      if (this.get().branch.pathCompleted || this.get().transport === 'ended') return
       this.stopCounting(this.get().positionMs)
+      const clip = activeClip(this.graph, this.get().branch.active)?.clip
+      if (clip && (this.mediaMs() < clip.startMs || this.mediaMs() >= clip.endMs)) {
+        a.currentTime = Math.min(clip.endMs - 1, Math.max(clip.startMs, this.mediaMs())) / 1000
+      }
       this.set({ transport: 'seeking' })
     })
     on('seeked', () => {
-      if (this.get().branch.pathCompleted) return
+      if (this.get().branch.pathCompleted || this.get().transport === 'ended') return
       this.setPosition(this.mediaMs())
       if (!a.paused && a.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) {
+        this.beginVisit()
         this.openInterval()
         this.set({ transport: 'playing' })
       } else this.set({ transport: a.paused ? 'paused' : 'buffering' })
@@ -209,22 +249,45 @@ class AudioEngine {
     // Speed changed from the video's own controls keeps the app's speed selector in sync.
     on('ratechange', () => { if (this.get().rate !== a.playbackRate) this.set({ rate: a.playbackRate }) })
     on('ended', () => {
-      if (!a.ended || this.get().branch.pathCompleted) return
+      if (!a.ended || this.get().branch.pathCompleted || this.get().transport === 'ended') return
       if (this.get().branch.active) {
-        this.completeBranchClip()
+        const bound = this.get().boundEndMs
+        if (bound !== null && this.mediaMs() + 150 < bound) this.markUnavailable()
+        else this.completeBranchClip()
         return
       }
       this.stopCounting(this.get().durationMs)
       this.setPosition(this.get().durationMs)
       this.set({ transport: 'ended' })
+      this.log('original-end')
       this.saveCheckpoint()
     })
     on('error', () => {
+      if (this.get().branch.active) {
+        this.markUnavailable()
+        return
+      }
       this.stopCounting()
       this.set({ transport: 'error' })
     })
     this.audio = a
     return a
+  }
+
+  private setMedia(media: MediaAsset, positionMs: number, entering: typeof this.entering) {
+    const source = mediaSourceUrl(media)
+    if (!source) {
+      this.markUnavailable()
+      return
+    }
+    this.playRequest++
+    const element = this.element(media.video ? 'video' : 'audio')
+    this.expectedSource = new URL(source, document.baseURI).href
+    this.entering = entering
+    this.visit = undefined
+    if (element.src !== this.expectedSource || element.error) element.src = source
+    element.playbackRate = this.get().rate
+    element.currentTime = positionMs / 1000
   }
 
   private mediaMs() {
@@ -260,12 +323,11 @@ class AudioEngine {
     await this.init()
     const graph = getBranchGraph(content)
     if (options.mode === 'interactive' && !supportsInteractive(content)) return
-    const a = this.element(mediaKindOf(content))
     const same = this.content?.id === content.id && this.content.versionId === content.versionId
     const { startAtMs, boundEndMs = null } = options
-    const fromStart = options.fromStart || (same && (a.ended || this.get().transport === 'ended' || this.get().branch.pathCompleted))
+    const fromStart = options.fromStart || (same && (this.audio?.ended || this.get().transport === 'ended' || this.get().branch.pathCompleted))
 
-    if (same && !fromStart) {
+    if (same && !fromStart && this.audio) {
       if (options.mode) this.setMode(options.mode)
       const { branch } = this.get()
       if (branch.pending) return
@@ -274,6 +336,7 @@ class AudioEngine {
         // An explicit chapter/timestamp action leaves the branch without claiming its completion.
         this.loadOriginal(startAtMs, false)
       }
+      const a = this.audio
       if (startAtMs !== undefined && startAtMs !== this.mediaMs()) {
         this.stopCounting()
         a.currentTime = startAtMs / 1000
@@ -281,21 +344,24 @@ class AudioEngine {
       }
       this.set({ boundEndMs })
       this.scheduleSegmentEnd()
-      return this.play()
+      if (play) this.tryPlay()
+      return
     }
 
     this.stopCounting()
     this.suspendDecision()
     if (this.content) this.setPosition(this.mediaMs())
-    a.pause()
+    this.playRequest++
+    this.audio?.pause()
     await this.checkpoint()
 
-    const progress = await listeningRepository.getProgressForVersion(content.id, content.versionId)
+    await this.refreshBalance(true)
+    const progress = await this.getProgress(content)
     const resume = !fromStart && progress && !progress.completed
     let sessionId = resume ? progress.sessionId : null
     if (!sessionId) {
       sessionId = crypto.randomUUID()
-      await listeningRepository.saveSession({
+      this.sessions.set(sessionId, {
         id: sessionId,
         contentId: content.id,
         versionId: content.versionId,
@@ -308,13 +374,16 @@ class AudioEngine {
 
     this.content = content
     this.graph = graph
-    const saved = resume && graph ? await branchingRepository.get(sessionId) : undefined
-    const restored = saved && restoreBranch(content, saved, sessionId)
+    const snapshot = resume ? this.branchSnapshots.get(sessionId) : undefined
+    const saved = snapshot ?? (resume && graph ? await branchingRepository.get(sessionId) : undefined)
+    const restored = saved && restoreBranch(content, saved, sessionId, Boolean(snapshot))
     const branch = restored || emptyBranchSession()
-    if (!graph && resume && content.deepDives?.length) {
+    if (!this.sessions.has(sessionId)) {
       const session = await listeningRepository.getSession(sessionId)
-      if (session?.mode) branch.mode = session.mode
+      if (session) this.sessions.set(sessionId, session)
     }
+    if (branch.remember) this.remembered.add(sessionId)
+    await this.restoreOrder(sessionId)
     if (options.mode) {
       branch.mode = options.mode
       if (options.mode === 'free') branch.pending = null
@@ -326,7 +395,7 @@ class AudioEngine {
     }
     this.seen = new Set(branch.decisions.map((decision) => decision.forkId))
     this.freeCrossings.clear()
-    this.transientEvidence = []
+    this.enteredClipAt = undefined
     const current = activeClip(graph, branch.active)
     const positionMs = current && saved ? saved.positionMs : restored && saved && startAtMs === undefined ? saved.originalMs : startMs
     const rate = restored && saved ? saved.rate : this.get().rate
@@ -342,22 +411,23 @@ class AudioEngine {
       branch,
       rate,
     })
-    a.src = current ? current.clip.media.url : content.audio.url
-    a.playbackRate = rate
-    a.currentTime = positionMs / 1000
-    if (play && !branch.pending && !branch.pathCompleted) await this.play()
+    if (play) this.setMedia(current?.clip.media ?? content.audio, positionMs, current ? 'clip' : 'original')
+    if (play && !branch.pending && !branch.pathCompleted) this.tryPlay()
   }
 
   async play() {
     const a = this.audio
     if (!a || !canPlayContent(this.content ?? undefined)) return
+    const request = ++this.playRequest
     const branch = this.get().branch
     if (branch.pending || branch.pathCompleted || branch.unavailable) return
-    if (branch.active && !activeClip(getBranchGraph(this.content ?? undefined), branch.active)) {
+    const clip = activeClip(this.graph, branch.active)?.clip
+    if (branch.active && (!clip || !this.content || !resolveClipSource(this.content, clip))) {
       this.markUnavailable()
       return
     }
     await this.refreshBalance()
+    if (a !== this.audio || request !== this.playRequest) return
     if (this.quotaExhausted()) {
       this.set({ transport: 'paused', pauseReason: 'quota' })
       return
@@ -366,6 +436,7 @@ class AudioEngine {
     try {
       await a.play()
     } catch (error) {
+      if (a !== this.audio || request !== this.playRequest) return
       // NotAllowedError = browser blocked autoplay; the user can press play again.
       if ((error as DOMException).name === 'NotAllowedError') this.set({ transport: 'paused', pauseReason: 'user' })
       else if ((error as DOMException).name !== 'AbortError') this.set({ transport: 'error' })
@@ -373,11 +444,17 @@ class AudioEngine {
   }
 
   pause(reason: PauseReason = 'user') {
+    this.playRequest++
     if (reason === 'context-switch') {
       this.suspendDecision()
       if (this.get().branch.pending) this.saveCheckpoint()
     }
-    if (!this.audio || this.audio.paused) return
+    if (!this.audio) return
+    if (this.audio.paused) {
+      if (!this.get().branch.pending && this.get().transport === 'loading') this.set({ transport: 'paused', pauseReason: reason })
+      return
+    }
+    this.stopCounting()
     this.set({ pauseReason: reason })
     this.audio.pause()
   }
@@ -390,7 +467,7 @@ class AudioEngine {
     }
     if (this.audio.paused) {
       if (this.get().pauseReason === 'segment-end') this.set({ boundEndMs: null })
-      const replay = (this.audio.ended || this.get().branch.pathCompleted) && this.content
+      const replay = (this.audio.ended || this.get().transport === 'ended' || this.get().branch.pathCompleted) && this.content
       const result = replay ? this.start(replay, { fromStart: true }) : this.play()
       void result.catch(() => this.set({ transport: 'error' }))
     } else this.pause('user')
@@ -400,11 +477,21 @@ class AudioEngine {
     const a = this.audio
     if (!a || this.get().branch.pending || this.get().branch.pathCompleted) return
     const current = activeClip(this.graph, this.get().branch.active)
-    const target = Math.min(Math.max(current?.clip.startMs ?? 0, ms), current ? current.clip.endMs - 1 : this.get().durationMs)
+    const durationMs = this.get().durationMs
+    const target = Math.min(Math.max(current?.clip.startMs ?? 0, ms), current ? current.clip.endMs - 1 : durationMs)
     this.stopCounting() // close the interval at the OLD position: the jump is not listening
     this.enteredClipAt = undefined
     this.setPosition(target)
     this.set({ boundEndMs: current?.clip.endMs ?? null })
+    if (!current && durationMs > 0 && target >= durationMs) {
+      this.playRequest++
+      a.pause()
+      this.set({ transport: 'ended', pauseReason: null })
+      a.currentTime = target / 1000
+      this.saveCheckpoint()
+      return
+    }
+    if (this.get().transport === 'ended') this.set({ transport: 'paused', pauseReason: 'user' })
     a.currentTime = target / 1000
   }
 
@@ -423,15 +510,6 @@ class AudioEngine {
   setMode(mode: ListeningMode) {
     const branch = this.get().branch
     if (branch.mode === mode || !supportsInteractive(this.content)) return
-    if (!this.graph) {
-      // Deep-dive episodes: the mode only decides whether "go deeper" forks are offered; remember it on the session.
-      this.set({ branch: { ...branch, mode } })
-      const { sessionId } = this.get()
-      if (sessionId) void listeningRepository.getSession(sessionId)
-        .then((session) => session && listeningRepository.saveSession({ ...session, mode }))
-        .catch(() => this.set({ progressUnavailable: true }))
-      return
-    }
     if (branch.pending && mode === 'free') {
       this.resolveDecision(branch.pending.id, 'continue', 'mode-switch')
       return
@@ -448,9 +526,16 @@ class AudioEngine {
   rememberPath(remember: boolean) {
     const { branch, sessionId } = this.get()
     if (!this.graph || !sessionId) return
+    this.stopCounting()
     this.set({ branch: { ...branch, remember } })
-    if (remember) this.saveCheckpoint()
-    else this.queueCheckpoint(() => branchingRepository.remove(sessionId).then(() => undefined)).catch(() => this.set({ progressUnavailable: true }))
+    if (remember) {
+      this.remembered.add(sessionId)
+      this.saveCheckpoint()
+    } else {
+      this.remembered.delete(sessionId)
+      void this.queueCheckpoint(() => branchingRepository.remove(sessionId).then(() => undefined)).catch(() => this.set({ progressUnavailable: true }))
+    }
+    if (this.audio && !this.audio.paused && !this.audio.seeking) this.openInterval()
   }
 
   allowAutomaticDefer(autoDefer: boolean) {
@@ -501,8 +586,7 @@ class AudioEngine {
   resolveDecision(encounterId: string, choice: ForkChoice, reason: ForkDecision['reason'] = 'manual') {
     const { branch, sessionId } = this.get()
     if (branch.pending?.id !== encounterId || !this.content || !sessionId) return
-    const graph = getBranchGraph(this.content)
-    const fork = graph?.forks.find((item) => item.id === branch.pending?.forkId)
+    const fork = this.graph?.forks.find((item) => item.id === branch.pending?.forkId)
     if (!fork) {
       this.markUnavailable()
       return
@@ -511,8 +595,9 @@ class AudioEngine {
     if (next === branch) return
     this.set({ branch: next, pauseReason: reason === 'mode-switch' ? 'user' : null })
     this.clearDecisionTimer()
+    this.log('decision', next.decisions.at(-1))
     if (choice === 'defer' && reason === 'manual') this.defer(fork, sessionId, 'explicit')
-    else if (branch.autoDefer && reason !== 'manual') this.defer(fork, sessionId, 'automatic', next.active?.optionId)
+    else if (branch.autoDefer && fork.autoDefer !== false && reason === 'timeout') this.defer(fork, sessionId, 'automatic', next.active?.optionId)
     if (next.active) this.loadBranch(next.active)
     else if (reason !== 'mode-switch') this.tryPlay()
     this.saveCheckpoint()
@@ -553,6 +638,18 @@ class AudioEngine {
       const current = activeClip(graph, active)
       if (!current || current.option.deferEligible === false) return false
       await this.loadAndPlay(content, { fromStart: true }, false)
+      const sessionId = this.get().sessionId
+      const session = sessionId && this.sessions.get(sessionId)
+      if (!session) return false
+      const exploration = { ...session, exploration: { recordId: id, optionId, originSessionId: record.originSessionId } }
+      this.sessions.set(session.id, exploration)
+      if (this.mayRemember(session.id)) {
+        try {
+          await listeningRepository.saveSession(exploration)
+        } catch {
+          this.set({ progressUnavailable: true })
+        }
+      }
       const position = progress.status === 'completed' ? null : progress.positionMs
       this.loadBranch(active, position ?? undefined)
       return true
@@ -562,14 +659,14 @@ class AudioEngine {
   }
 
   private loadBranch(active: ActiveBranch, position?: number) {
-    const current = activeClip(getBranchGraph(this.content ?? undefined), active)
-    const a = this.audio
-    if (!a || !current) {
+    const current = activeClip(this.graph, active)
+    const source = this.content && current && resolveClipSource(this.content, current.clip)
+    if (!current || !source) {
       this.markUnavailable()
       return
     }
     this.stopCounting()
-    a.pause()
+    this.audio?.pause()
     const { clip } = current
     const positionMs = Math.min(clip.endMs - 1, Math.max(clip.startMs, position ?? clip.startMs))
     this.enteredClipAt = positionMs
@@ -577,38 +674,45 @@ class AudioEngine {
       branch: { ...this.get().branch, active, pathCompleted: false },
       positionMs, durationMs: clip.media.durationMs, boundEndMs: clip.endMs, transport: 'loading', pauseReason: null,
     })
-    a.src = clip.media.url
-    a.playbackRate = this.get().rate
-    a.currentTime = positionMs / 1000
+    this.setMedia(source.media, positionMs, 'clip')
     this.tryPlay()
   }
 
-  private loadOriginal(atMs: number, resume: boolean) {
-    const a = this.audio
+  private loadOriginal(atMs: number, resume: boolean, entering: 'original' | 'return' = 'return') {
     const content = this.content
-    if (!a || !content || !canPlayContent(content)) {
+    if (!canPlayContent(content ?? undefined) || !content?.audio) {
       this.markUnavailable()
       return
     }
     this.stopCounting()
-    a.pause()
+    this.audio?.pause()
     this.enteredClipAt = undefined
     this.set({
-      branch: { ...this.get().branch, active: null, pathCompleted: false },
+      branch: { ...this.get().branch, active: null, pathCompleted: false, unavailable: false },
       positionMs: atMs, originalMs: atMs, durationMs: content.audio.durationMs,
       boundEndMs: null, transport: resume ? 'loading' : 'paused', pauseReason: resume ? null : 'user',
     })
-    a.src = content.audio.url
-    a.playbackRate = this.get().rate
-    a.currentTime = atMs / 1000
+    this.setMedia(content.audio, atMs, entering)
     if (resume) this.tryPlay()
   }
 
   returnToOriginal() {
     const { branch } = this.get()
-    const path = activeClip(getBranchGraph(this.content ?? undefined), branch.active)?.option.path
+    const path = activeClip(this.graph, branch.active)?.option.path
     if (!path || path.kind !== 'return' || branch.active?.deferredId) return
     this.loadOriginal(path.returnAtMs, this.audio?.paused === false)
+    this.saveCheckpoint()
+  }
+
+  recoverOriginal() {
+    const { branch, originalMs } = this.get()
+    if (!branch.unavailable) return
+    const path = activeClip(this.graph, branch.active)?.option.path
+    if (branch.active?.deferredId) {
+      this.set({ branch: { ...branch, pathCompleted: true }, transport: 'ended' })
+      return
+    }
+    this.loadOriginal(path?.kind === 'return' ? path.returnAtMs : originalMs, false)
     this.saveCheckpoint()
   }
 
@@ -617,10 +721,13 @@ class AudioEngine {
   }
 
   private markUnavailable() {
+    if (this.get().branch.unavailable) return
+    this.playRequest++
     this.clearDecisionTimer()
     this.stopCounting()
     this.audio?.pause()
     this.set({ branch: { ...this.get().branch, pending: null, unavailable: true }, transport: 'error' })
+    this.log('unavailable')
     this.saveCheckpoint()
   }
 
@@ -630,7 +737,8 @@ class AudioEngine {
     if (this.open) return
     this.enteredClipAt = undefined
     const now = performance.now()
-    this.open = { startMs: atMs, wallStart: now }
+    const sessionId = this.get().sessionId
+    this.open = { startMs: atMs, wallStart: now, consent: Boolean(sessionId && this.mayRemember(sessionId)) }
     this.lastMediaMs = atMs
     this.lastTickWall = now
     this.lastCheckpointWall = now
@@ -653,14 +761,19 @@ class AudioEngine {
     this.countUsage()
     const { boundEndMs } = this.get()
     if (boundEndMs !== null) endMs = Math.min(endMs, boundEndMs)
-    const { startMs, wallStart } = this.open
+    const { startMs, wallStart, consent } = this.open
     this.open = null
     const { sessionId, contentId, branch } = this.get()
-    if (sessionId && contentId && endMs > startMs) {
+    if (sessionId && contentId && this.content?.audio && endMs > startMs) {
       const current = activeClip(this.graph, branch.active)
+      const identity = current ? clipIdentity(this.content, current.clip) : {
+        contentId, versionId: this.content.versionId, mediaId: this.content.audio.id,
+      }
       const interval: ListeningInterval = {
         sessionId,
-        contentId,
+        ...identity,
+        order: ++this.order,
+        visit: this.visit,
         startMs,
         endMs,
         wallMs: Math.round(performance.now() - wallStart),
@@ -674,8 +787,10 @@ class AudioEngine {
           this.set((state) => ({ deferredRevision: state.deferredRevision + 1 }))
         })
       }
-      if (current && !branch.remember) this.transientEvidence.push(interval)
-      else void listeningRepository.addInterval(interval).catch(() => this.set({ progressUnavailable: true }))
+      const intervals = this.intervals.get(sessionId) ?? []
+      intervals.push(interval)
+      this.intervals.set(sessionId, intervals)
+      if (consent) this.persistLearning(sessionId, () => listeningRepository.addInterval(interval).then(() => undefined), Boolean(current))
     }
   }
 
@@ -712,7 +827,7 @@ class AudioEngine {
       if (branch.autoDefer) {
         for (const fork of crossedForks(this.graph, from, position, this.freeCrossings)) {
           this.freeCrossings.add(fork.id)
-          this.defer(fork, sessionId, 'automatic')
+          if (fork.autoDefer !== false) this.defer(fork, sessionId, 'automatic')
         }
       }
       return false
@@ -725,6 +840,7 @@ class AudioEngine {
     this.stopCounting(fork.atMs)
     this.pause('decision')
     this.set({ branch: next, transport: 'paused', pauseReason: 'decision', originalMs: fork.atMs, positionMs: fork.atMs })
+    this.log('encounter')
     if (this.audio) this.audio.currentTime = fork.atMs / 1000
     this.runDecisionTimer()
     this.saveCheckpoint()
@@ -738,11 +854,12 @@ class AudioEngine {
     const upcoming = branch.mode === 'interactive' && !branch.active && boundEndMs === null && this.graph
       ? crossedForks(this.graph, this.lastMediaMs, Infinity, this.seen)[0]?.atMs : undefined
     const target = boundEndMs ?? upcoming
-    if (target === undefined) return
+    const quotaDelay = Math.max(0, FREE_DAILY_ALLOWANCE_MS - this.totalUsage())
+    const mediaDelay = target === undefined ? Infinity : (target - this.mediaMs()) / rate
     this.segmentTimer = window.setTimeout(() => {
       this.tick()
       this.scheduleSegmentEnd()
-    }, Math.max(16, (target - this.mediaMs()) / rate))
+    }, Math.max(16, Math.min(mediaDelay, quotaDelay)))
   }
 
   private finishSegmentIfReached(position: number) {
@@ -762,8 +879,8 @@ class AudioEngine {
 
   private completeBranchClip() {
     const { branch, boundEndMs } = this.get()
-    const outcome = afterClip(getBranchGraph(this.content ?? undefined), branch.active)
-    this.stopCounting(boundEndMs ?? this.mediaMs(), true)
+    const outcome = afterClip(this.graph, branch.active)
+    this.stopCounting(Math.min(boundEndMs ?? Infinity, this.mediaMs()), true)
     if (outcome.kind === 'next') this.loadBranch(outcome.active)
     else if (outcome.kind === 'return') this.loadOriginal(outcome.atMs, true)
     else if (outcome.kind === 'end') {
@@ -771,6 +888,7 @@ class AudioEngine {
       a?.pause()
       if (a && boundEndMs !== null) a.currentTime = boundEndMs / 1000
       this.set({ branch: { ...branch, pathCompleted: true }, transport: 'ended', positionMs: boundEndMs ?? this.mediaMs() })
+      this.log(branch.active?.deferredId ? 'deferred-end' : 'divergent-end')
     } else this.markUnavailable()
     this.saveCheckpoint()
   }
@@ -809,11 +927,94 @@ class AudioEngine {
     void this.checkpoint().catch(() => this.set({ progressUnavailable: true }))
   }
 
-  async summaryEvidence(sessionId: string) {
-    const session = await listeningRepository.getSession(sessionId)
+  private mayRemember(sessionId: string) {
+    return usePreferences.getState().listeningHistory || this.remembered.has(sessionId)
+  }
+
+  private persistLearning(sessionId: string, save: () => Promise<void>, pathEvidence = false) {
+    const permitted = () => pathEvidence ? this.remembered.has(sessionId) : this.mayRemember(sessionId)
+    if (!permitted()) return
+    const session = this.sessions.get(sessionId)
+    void this.queueCheckpoint(async () => {
+      if (!permitted()) return
+      if (session) await listeningRepository.saveSession(session)
+      await save()
+    }).catch(() => this.set({ progressUnavailable: true }))
+  }
+
+  private log(kind: LearningEvent['kind'], decision?: ForkDecision) {
+    const { sessionId, branch, originalMs, positionMs } = this.get()
+    const origin = this.content
+    if (!sessionId || !origin?.audio) return
+    const current = kind === 'decision' ? undefined : activeClip(this.graph, branch.active)
+    const identity = current ? clipIdentity(origin, current.clip) : {
+      contentId: origin.id, versionId: origin.versionId, mediaId: origin.audio.id,
+    }
+    const event: LearningEvent = {
+      ...identity, sessionId, kind, order: ++this.order, at: new Date().toISOString(),
+      positionMs: current ? positionMs : originalMs,
+      forkId: current?.fork.id ?? decision?.forkId ?? branch.pending?.forkId,
+      optionId: current?.option.id, clipId: current?.clip.id, decision,
+    }
+    const events = this.events.get(sessionId) ?? []
+    events.push(event)
+    this.events.set(sessionId, events)
+    this.persistLearning(sessionId, () => listeningRepository.saveEvent(event).then(() => undefined),
+      kind !== 'original' && kind !== 'original-end')
+    return event.order
+  }
+
+  private beginVisit() {
+    this.visit ??= this.log(this.entering)
+  }
+
+  private async restoreOrder(sessionId: string) {
+    const evidence = await this.summaryEvidence(sessionId)
+    this.order = Math.max(0, evidence?.events.at(-1)?.order ?? 0, evidence?.intervals.at(-1)?.order ?? 0)
+  }
+
+  async getProgress(content: Content) {
+    const live = this.progress.get(content.id)
+    if (live && this.sessions.get(live.sessionId)?.versionId === content.versionId) return live
+    const saved = await listeningRepository.getProgressForVersion(content.id, content.versionId)
+    if (saved && (this.mayRemember(saved.sessionId) || (await branchingRepository.get(saved.sessionId))?.branch.remember)) return saved
+  }
+
+  async listProgress() {
+    const items = [...new Map([...(await listeningRepository.listProgress()).map((item) => [item.contentId, item] as const), ...this.progress]).values()]
+    const visible = await Promise.all(items.map((item) => {
+      const content = catalogRepository.getContent(item.contentId)
+      return content ? this.getProgress(content) : undefined
+    }))
+    return visible.filter((item) => item !== undefined)
+  }
+
+  async listLearningSessions() {
+    const savedIds = usePreferences.getState().listeningHistory
+      ? (await listeningRepository.listSessions()).map((session) => session.id)
+      : (await branchingRepository.list()).filter((checkpoint) => checkpoint.branch.remember).map((checkpoint) => checkpoint.sessionId)
+    const ids = new Set([...this.sessions.keys(), ...savedIds])
+    const sessions = await Promise.all([...ids].map((id) => this.summaryEvidence(id)))
+    return sessions.filter((item) => item !== undefined)
+  }
+
+  async summaryEvidence(sessionId: string): Promise<SessionEvidence | undefined> {
+    const persistent = this.mayRemember(sessionId) || Boolean((await branchingRepository.get(sessionId).catch(() => undefined))?.branch.remember)
+    const session = this.sessions.get(sessionId) ?? (persistent ? await listeningRepository.getSession(sessionId) : undefined)
     if (!session) return undefined
-    const intervals = await listeningRepository.getIntervals(sessionId)
-    return { session, intervals: [...intervals, ...this.transientEvidence.filter((item) => item.sessionId === sessionId)] }
+    const [storedIntervals, storedEvents] = persistent
+      ? await Promise.all([listeningRepository.getIntervals(sessionId), listeningRepository.getEvents(sessionId)])
+      : [[], []]
+    const intervals = this.intervals.get(sessionId) ?? []
+    const events = this.events.get(sessionId) ?? []
+    const combined = new Map([...storedIntervals, ...intervals].map((item, index) =>
+      [item.order !== undefined ? `order:${item.order}` : `legacy:${item.id ?? index}`, item]))
+    const normalized = [...combined.values()].map((item) => !item.versionId && !item.branch && item.contentId === session.contentId
+      ? { ...item, versionId: session.versionId, mediaId: catalogRepository.getContent(item.contentId)?.versionId === session.versionId
+        ? catalogRepository.getContent(item.contentId)?.audio?.id : undefined } : item)
+    const combinedEvents = new Map([...storedEvents, ...events].map((item) => [item.order, item]))
+    return { session, intervals: normalized.sort((a, b) => (a.order ?? 0) - (b.order ?? 0)),
+      events: [...combinedEvents.values()].sort((a, b) => a.order - b.order) }
   }
 
   private queueCheckpoint(work: () => Promise<void>) {
@@ -834,19 +1035,25 @@ class AudioEngine {
     const pending = branch.pending && deadline !== undefined
       ? { ...branch.pending, remainingMs: Math.max(0, deadline - performance.now()) }
       : branch.pending
+    const session = sessionId ? this.sessions.get(sessionId) : undefined
+    const updated = session ? { ...session, mode: branch.mode, completedAt: completed ? updatedAt : session.completedAt } : undefined
+    if (updated) this.sessions.set(updated.id, updated)
+    const progress = contentId && sessionId && !session?.exploration && !branch.active?.deferredId
+      ? { contentId, sessionId, positionMs: originalMs, durationMs: originalDuration, completed, updatedAt, rate } : undefined
+    if (progress) this.progress.set(progress.contentId, progress)
+    const snapshot = progress && versionId && this.graph ? {
+      contentId: progress.contentId, versionId, sessionId: progress.sessionId, originalMs,
+      positionMs, rate, branch: { ...branch, pending, autoDefer: false },
+    } : undefined
+    if (snapshot) this.branchSnapshots.set(snapshot.sessionId, snapshot)
+    this.set((state) => ({ progressRevision: state.progressRevision + 1 }))
     return this.queueCheckpoint(async () => {
       await this.flushUsage(balance)
-      if (!contentId || !sessionId) return
-      if (!branch.active?.deferredId) {
-        await listeningRepository.saveProgress({ contentId, sessionId, positionMs: originalMs, durationMs: originalDuration, completed, updatedAt, rate })
-        if (branch.remember && versionId) {
-          await branchingRepository.save({ contentId, versionId, sessionId, originalMs, positionMs, rate, branch: { ...branch, pending, autoDefer: false } })
-        }
-      }
-      this.set((state) => ({ progressRevision: state.progressRevision + 1, progressUnavailable: false }))
-      if (completed) {
-        const session = await listeningRepository.getSession(sessionId)
-        if (session) await listeningRepository.saveSession({ ...session, completedAt: updatedAt })
+      if (!contentId || !sessionId || !this.mayRemember(sessionId)) return
+      if (updated) await listeningRepository.saveSession(updated)
+      if (progress) await listeningRepository.saveProgress(progress)
+      if (snapshot && branch.remember && this.remembered.has(sessionId)) {
+        await branchingRepository.save(snapshot)
       }
     })
   }

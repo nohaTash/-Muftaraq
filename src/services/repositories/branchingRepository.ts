@@ -2,8 +2,11 @@ import { coveredMs, mergeIntervals } from '@/features/player/listeningMath'
 import { promisify, withStore } from '@/services/db/database'
 import type { BranchCheckpoint, DeferredFork, ForkOption, ForkPoint, HeardRange } from '@/types/branching'
 import type { Content } from '@/types/media'
+import { catalogRepository } from './catalogRepository'
+import { getBranchGraph } from '@/features/branching/branchingEngine'
 
 export const branchingRepository = {
+  list: () => withStore('branchCheckpoints', 'readonly', (s) => promisify(s.getAll() as IDBRequest<BranchCheckpoint[]>)),
   get: (sessionId: string) => withStore('branchCheckpoints', 'readonly', (s) => promisify(s.get(sessionId) as IDBRequest<BranchCheckpoint | undefined>)),
   save: (checkpoint: BranchCheckpoint) => withStore('branchCheckpoints', 'readwrite', (s) => promisify(s.put(checkpoint))),
   remove: (sessionId: string) => withStore('branchCheckpoints', 'readwrite', (s) => promisify(s.delete(sessionId))),
@@ -12,9 +15,9 @@ export const branchingRepository = {
 export const deferredRepository = {
   list: () => withStore('deferred', 'readonly', (s) => promisify(s.getAll() as IDBRequest<DeferredFork[]>)),
   get: (id: string) => withStore('deferred', 'readonly', (s) => promisify(s.get(id) as IDBRequest<DeferredFork | undefined>)),
-  async defer(content: Content, fork: ForkPoint, sessionId: string, origin: DeferredFork['origin'], exclude?: string) {
+  async defer(content: Content, fork: ForkPoint, sessionId: string, origin: DeferredFork['origin'], exclude?: string, only?: string) {
     const id = JSON.stringify([content.id, content.versionId, fork.id])
-    const eligible = fork.options.filter((option) => option.deferEligible !== false && option.id !== exclude)
+    const eligible = fork.options.filter((option) => option.deferEligible !== false && option.id !== exclude && (!only || option.id === only))
     if (!eligible.length) return
     await withStore('deferred', 'readwrite', async (s) => {
       const existing = await promisify(s.get(id) as IDBRequest<DeferredFork | undefined>)
@@ -41,7 +44,8 @@ export const deferredRepository = {
       const progress = record?.options.find((item) => item.optionId === option.id)
       const clip = option.path.clips[clipIndex]
       if (!record || record.dismissed || !progress || !clip) return
-      progress.heard[clip.id] = mergeIntervals([...(progress.heard[clip.id] ?? []), range])
+      const bounded = { startMs: Math.max(clip.startMs, range.startMs), endMs: Math.min(clip.endMs, range.endMs) }
+      progress.heard[clip.id] = mergeIntervals([...(progress.heard[clip.id] ?? []), bounded])
       const finished = advance && clipIndex === option.path.clips.length - 1 &&
         option.path.clips.every((item) => coveredMs(progress.heard[item.id] ?? []) >= item.endMs - item.startMs)
       const nextIndex = advance && clipIndex + 1 < option.path.clips.length ? clipIndex + 1 : clipIndex
@@ -49,7 +53,7 @@ export const deferredRepository = {
       progress.clipIndex = finished ? 0 : rewindIncomplete
         ? Math.max(0, option.path.clips.findIndex((item) => coveredMs(progress.heard[item.id] ?? []) < item.endMs - item.startMs))
         : nextIndex
-      progress.positionMs = finished || rewindIncomplete || nextIndex !== clipIndex ? null : range.endMs
+      progress.positionMs = finished || rewindIncomplete || nextIndex !== clipIndex ? null : bounded.endMs
       if (finished) progress.status = 'completed'
       else if (progress.status !== 'completed') progress.status = 'partial'
       await promisify(s.put(record))
@@ -64,26 +68,27 @@ export interface LaterDive {
   contentId: string
   atMs: number
   savedAt: string
+  dismissed?: boolean
 }
 
-export const laterDiveRepository = {
-  list: () => withStore('laterDives', 'readonly', (s) => promisify(s.getAll() as IDBRequest<LaterDive[]>)),
-  save: (item: LaterDive) => withStore('laterDives', 'readwrite', (s) => promisify(s.put(item))),
-  remove: (id: string) => withStore('laterDives', 'readwrite', (s) => promisify(s.delete(id))),
+/** Retain the original records. Deterministic keys and tombstones make retries safe. */
+export async function importLegacyDeferrals() {
+  const items = await withStore('laterDives', 'readonly', (s) => promisify(s.getAll() as IDBRequest<LaterDive[]>))
+  const unavailable: LaterDive[] = []
+  for (const item of items) {
+    if (item.dismissed) continue
+    const content = catalogRepository.getContent(item.contentId)
+    const fork = getBranchGraph(content)?.forks.find((point) => point.atMs === item.atMs &&
+      point.id.startsWith('dive:') && point.options.some((option) => option.id === item.id))
+    if (content && fork) await deferredRepository.defer(content, fork, '', 'explicit', undefined, item.id)
+    else unavailable.push(item)
+  }
+  return unavailable
 }
 
-/** The listener went from one episode to another through a "go deeper" fork. Feeds the personal path. */
-export interface PathTransition {
-  id?: number
-  fromContentId: string
-  fromMs: number
-  toContentId: string
-  toMs: number
-  diveId: string
-  at: string
-}
-
-export const transitionRepository = {
-  add: (item: Omit<PathTransition, 'id'>) => withStore('transitions', 'readwrite', (s) => promisify(s.add(item))),
-  list: () => withStore('transitions', 'readonly', (s) => promisify(s.getAll() as IDBRequest<PathTransition[]>)),
+export function dismissLegacyDeferral(id: string) {
+  return withStore('laterDives', 'readwrite', async (store) => {
+    const item = await promisify(store.get(id) as IDBRequest<LaterDive | undefined>)
+    if (item) await promisify(store.put({ ...item, dismissed: true }))
+  })
 }

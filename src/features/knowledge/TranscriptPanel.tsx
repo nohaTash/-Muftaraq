@@ -17,18 +17,18 @@ import { contentLines, lineAt } from './engine'
  * the current one highlighted and followed, click to jump, search inside the episode.
  * Text is the automatic transcript, verbatim, and labelled as unreviewed.
  */
-export function TranscriptPanel({ content }: { content: Content }) {
-  return <WithKnowledgeIndex>{(index) => <Transcript index={index} content={content} />}</WithKnowledgeIndex>
+export function TranscriptPanel({ content, branchMedia = false }: { content: Content; branchMedia?: boolean }) {
+  return <WithKnowledgeIndex>{(index) => <Transcript index={index} content={content} branchMedia={branchMedia} />}</WithKnowledgeIndex>
 }
 
-function Transcript({ index, content }: { index: KnowledgeIndex; content: Content }) {
+function Transcript({ index, content, branchMedia }: { index: KnowledgeIndex; content: Content; branchMedia: boolean }) {
   const t = useT()
   const searchId = useId()
   const listRef = useRef<HTMLOListElement>(null)
   const [query, setQuery] = useState('')
   const [follow, setFollow] = useState(true)
-  const originalMs = usePlayer((s) => s.originalMs)
-  const loaded = usePlayer((s) => s.contentId === content.id)
+  const originalMs = usePlayer((s) => branchMedia ? s.positionMs : s.originalMs)
+  const loaded = usePlayer((s) => branchMedia ? Boolean(s.branch.active) : s.contentId === content.id)
 
   const cues = useMemo(() => contentLines(index, content.id, content.versionId), [index, content.id, content.versionId])
   const partialMs = index.episodes.find((e) => e.contentId === content.id)?.transcribedThroughMs

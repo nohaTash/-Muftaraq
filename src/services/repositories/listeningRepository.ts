@@ -1,6 +1,7 @@
 import { promisify, withStore } from '@/services/db/database'
 import type {
   DailyListeningBalance,
+  LearningEvent,
   ListeningInterval,
   ListeningSession,
   PlaybackProgress,
@@ -17,6 +18,10 @@ export const listeningRepository = {
   saveSession: (session: ListeningSession) => withStore('sessions', 'readwrite', (s) => promisify(s.put(session))),
 
   getSession,
+  listSessions: () => withStore('sessions', 'readonly', (s) => promisify(s.getAll() as IDBRequest<ListeningSession[]>)),
+  saveEvent: (event: LearningEvent) => withStore('learningEvents', 'readwrite', (s) => promisify(s.put(event))),
+  getEvents: (sessionId: string) => withStore('learningEvents', 'readonly', (s) =>
+    promisify(s.index('bySession').getAll(sessionId) as IDBRequest<LearningEvent[]>)),
 
   addInterval: (interval: Omit<ListeningInterval, 'id'>) =>
     withStore('intervals', 'readwrite', (s) => promisify(s.add(interval))),

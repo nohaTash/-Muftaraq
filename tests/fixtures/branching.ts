@@ -66,6 +66,7 @@ export function branchingFixture() {
     title: syntheticText('حلقة تفرّع اصطناعية للاختبار', 'Synthetic branching fixture'),
     description: syntheticText('إشارة صوتية اصطناعية معزولة للاختبارات فقط.', 'Isolated synthetic audio signal for tests only.'),
     audio: syntheticAsset('original', 13000),
+    mediaAssets: [syntheticAsset('clips', 7000)],
     segments: [
       { id: 'original-1', contentId: id, index: 0, startMs: 0, endMs: 4500, title: syntheticText('الجزء الاختباري الأول', 'Synthetic segment one') },
       { id: 'original-2', contentId: id, index: 1, startMs: 4500, endMs: 13000, title: syntheticText('الجزء الاختباري الثاني', 'Synthetic segment two') },

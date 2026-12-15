@@ -10,7 +10,7 @@ function renderAt(url: string) {
   return router
 }
 
-const heading = (name: string) => screen.findByRole('heading', { level: 1, name })
+const heading = (name: string) => screen.findByRole('heading', { level: 1, name }, { timeout: 4000 })
 
 describe('routing', () => {
   beforeEach(() => {

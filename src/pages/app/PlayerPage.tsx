@@ -6,14 +6,12 @@ import { ButtonLink } from '@/components/ui/Button'
 import { CollapsiblePanel } from '@/components/ui/CollapsiblePanel'
 import { IconButton } from '@/components/ui/IconButton'
 import { SegmentedControl } from '@/components/ui/SegmentedControl'
-import { activeClip, getBranchGraph } from '@/features/branching/branchingEngine'
+import { activeClip, getBranchGraph, resolveClipSource } from '@/features/branching/branchingEngine'
 import { DeferredExploration } from '@/features/branching/DeferredExploration'
 import { ContentCover } from '@/features/content/ContentCover'
 import { PlayerKnowledge } from '@/features/knowledge/PlayerKnowledge'
 import { TranscriptPanel } from '@/features/knowledge/TranscriptPanel'
 import { NoteComposer } from '@/features/knowledge/NoteComposer'
-import { DeepDiveForks } from '@/features/knowledge/DeepDiveForks'
-import { ListeningPathTabs } from '@/features/player/ListeningPathTabs'
 import { audioEngine } from '@/features/player/audioEngine'
 import { formatClock, PLAYBACK_RATES, segmentAt } from '@/features/player/listeningMath'
 import { BalanceChip, PlayerStatusNote, SourceDetails, useCurrentContent } from '@/features/player/PlayerBits'
@@ -27,6 +25,7 @@ import { useLocalized } from '@/hooks/useLocalized'
 import { useT } from '@/hooks/useT'
 import { catalogRepository } from '@/services/repositories/catalogRepository'
 import { paths } from '@/routes/paths'
+import type { BranchClip, BranchGraph } from '@/types/branching'
 import { usePreferences } from '@/stores/preferencesStore'
 import type { Content } from '@/types/media'
 import { cn } from '@/utils/cn'
@@ -47,10 +46,15 @@ function LoadedPlayer({ content }: { content: Content }) {
   const rtl = usePreferences((s) => s.locale) === 'ar'
   const rate = usePlayer((s) => s.rate)
   const branch = usePlayer((s) => s.branch)
+  const sessionId = usePlayer((s) => s.sessionId)
   const program = catalogRepository.getProgram(content.programId)
   const BackIcon = rtl ? ArrowRight : ArrowLeft
   const graph = getBranchGraph(content)
   const current = activeClip(graph, branch.active)
+  const source = current ? resolveClipSource(content, current.clip) : undefined
+  const playing = source ? { ...source.content, audio: source.media } : content
+  const video = Boolean(playing.audio?.video)
+  const sameTranscriptAsset = !source || source.content.audio?.id === source.media.id
   const locked = Boolean(branch.pending || branch.pathCompleted)
 
   return (
@@ -64,8 +68,8 @@ function LoadedPlayer({ content }: { content: Content }) {
           {graph ? <a href="#player-path" className="ms-auto inline-flex min-h-11 items-center text-small text-accent-ink underline">{t('branch.path')}</a> : null}
         </header>
 
-        <div className={content.audio?.video ? 'min-w-0' : 'grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:items-center sm:gap-6'}>
-          {content.audio?.video ? null : <ContentCover tone={program?.tone} artworkId={content.id} priority className="aspect-[5/4] w-full rounded-xl" />}
+        <div className={video ? 'min-w-0' : 'grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:items-center sm:gap-6'}>
+          {video ? null : <ContentCover tone={program?.tone} artworkId={playing.id} priority className="aspect-[5/4] w-full rounded-xl" />}
           <div className="min-w-0">
             <div className="flex flex-wrap-reverse items-start justify-between gap-x-3 gap-y-2">
               <div className="min-w-0">
@@ -76,19 +80,25 @@ function LoadedPlayer({ content }: { content: Content }) {
               <BalanceChip className="mt-1" />
             </div>
             {content.creator ? <p className="mt-2 text-small text-ink-muted">{pick(content.creator)}</p> : null}
-            {/* Episodes with linked deeper episodes: normal vs interactive path. Authored branch graphs keep Noha's selector. */}
-            <div className="mt-3">{!graph && content.deepDives?.length ? <ListeningPathTabs value={branch.mode} onChange={(value) => audioEngine.setMode(value)} /> : <PlayerModeSelector graph={graph} />}</div>
+            {current ? <p className="mt-2 text-small text-accent-ink">{t('player.nowPlaying')} · {pick(playing.title)}</p> : null}
+            <div className="mt-3"><PlayerModeSelector graph={graph} /></div>
           </div>
         </div>
 
         {/* Video episodes: title above, then the picture, notes and transcript. */}
-        {content.audio?.video ? <div className="mt-4 space-y-4"><div><VideoSurface content={content} /><VideoTransport content={content} locked={locked} /></div>{!current ? <VideoSections content={content} /> : null}<VideoRightsNote content={content} /><SourceDetails content={content} /><NoteComposer content={content} /><TranscriptPanel content={content} /></div> : null}
-        {content.audio?.video ? null : <div className="mt-5 space-y-4"><SourceDetails content={content} /><NoteComposer content={content} /><TranscriptPanel content={content} /></div>}
+        {video ? <div className="mt-4 space-y-4"><div><VideoSurface content={playing} /><VideoTransport content={playing} locked={locked} graph={graph} clip={current?.clip} /></div>
+          {!current ? <VideoSections content={content} /> : null}<VideoRightsNote content={playing} /></div> : null}
+        <div className="mt-5 space-y-4"><SourceDetails content={playing} />
+          {sameTranscriptAsset ? <>
+            <NoteComposer key={`note:${playing.versionId}`} content={playing} branchMedia={Boolean(current)} />
+            <TranscriptPanel key={`transcript:${playing.versionId}`} content={playing} branchMedia={Boolean(current)} />
+          </> : null}
+        </div>
 
         <div className="mt-5"><InteractiveDecision graph={graph} /></div>
 
         {/* Video episodes have their own transport right under the picture (VideoTransport). */}
-        {content.audio?.video ? null : (
+        {video ? null : (
           <div className="mt-5 border-y border-line py-3">
             <Timeline key={current?.clip.id ?? 'original'} segments={content.segments} graph={graph} clip={current?.clip} />
             <div className="mt-2 flex flex-wrap items-center justify-center gap-4 sm:gap-6">
@@ -101,19 +111,21 @@ function LoadedPlayer({ content }: { content: Content }) {
           </div>
         )}
 
-        {content.audio?.video ? null : (
+        {video ? null : (
           <div className="mt-5">
           <SegmentedControl<string> legend={t('player.speed')} value={String(rate)} onChange={(value) => audioEngine.setRate(Number(value))}
             options={PLAYBACK_RATES.map((value) => ({ value: String(value), label: `⁦${value}×⁩` }))} />
         </div>
         )}
+        {branch.unavailable && !branch.pathCompleted ? <ButtonLinkRecovery independent={Boolean(branch.active?.deferredId)} /> : null}
       </section>
 
       <aside className="flex min-w-0 flex-col gap-6">
         {/* In a branch, the listening context explains the side path; otherwise "This section" covers the moment. */}
         {current ? <PlayerContext content={content} current={current} /> : <PlayerKnowledge content={content} />}
         {graph ? <CurrentPath graph={graph} content={content} /> : null}
-        {!current && !content.audio?.video ? <SegmentList content={content} /> : null}
+        {current && sessionId ? <Link className="text-small text-ai-ink underline" to={paths.app.summary(sessionId)}>{t('k.sum.open')}</Link> : null}
+        {!current && !video ? <SegmentList content={content} /> : null}
         {graph || content.deepDives?.length ? <DeferredExploration contentId={content.id} /> : null}
       </aside>
     </div>
@@ -124,7 +136,14 @@ function LoadedPlayer({ content }: { content: Content }) {
  * Video transport, directly under the picture: one progress bar (marked with the sections), then
  * play/skip, speed and full screen. Replaces the video's own controls.
  */
-function VideoTransport({ content, locked }: { content: Content; locked: boolean }) {
+function ButtonLinkRecovery({ independent }: { independent: boolean }) {
+  const t = useT()
+  return <button type="button" className="mt-4 min-h-11 text-accent-ink underline" onClick={() => audioEngine.recoverOriginal()}>
+    {t(independent ? 'branch.endExploration' : 'branch.recoverOriginal')}
+  </button>
+}
+
+function VideoTransport({ content, locked, graph, clip }: { content: Content; locked: boolean; graph?: BranchGraph; clip?: BranchClip }) {
   const t = useT()
   const rate = usePlayer((s) => s.rate)
   const fullscreen = () => {
@@ -133,7 +152,8 @@ function VideoTransport({ content, locked }: { content: Content; locked: boolean
   }
   return (
     <div className="mt-3">
-      <SectionHint content={content}><DeepDiveForks content={content}><Timeline segments={content.segments} /></DeepDiveForks></SectionHint>
+      {clip ? <Timeline key={clip.id} segments={content.segments} clip={clip} />
+        : <SectionHint content={content}><Timeline segments={content.segments} graph={graph} /></SectionHint>}
       <div className="mt-3 flex items-center justify-between gap-3">
         <label className="inline-flex items-center gap-2 text-small text-ink-muted">
           <span className="sr-only sm:not-sr-only">{t('player.speed')}</span>

@@ -1,4 +1,6 @@
 import type { ListeningInterval } from '@/types/listening'
+import { coverageByMedia, coveredMs, intersectRanges } from '@/features/player/listeningMath'
+import { catalogRepository } from '@/services/repositories/catalogRepository'
 import type { KnowledgeConcept, KnowledgeCue, KnowledgeIndex, KnowledgePassage, KnowledgeRelation, RelationType, SavedItem } from '@/types/knowledge'
 import { tokens } from './arabic'
 
@@ -209,23 +211,20 @@ export function answer(index: KnowledgeIndex, question: string): Answer {
 const typeOrder: Record<RelationType, number> = { different: 0, complementary: 1, similar: 2 }
 
 // ------------------------------------------------------------------ what was actually heard
-/** Fraction of each passage covered by the user's actual listened intervals (original audio only). */
+/** Fraction covered by the union of intervals on a single compatible media timeline. */
 export function heardCoverage(index: KnowledgeIndex, intervals: readonly ListeningInterval[]) {
   const l = lookup(index)
   const coverage = new Map<string, number>()
-  for (const interval of intervals) {
-    if (interval.branch) continue
-    for (const p of l.byContent.get(interval.contentId) ?? []) {
-      const overlap = Math.min(p.endMs, interval.endMs) - Math.max(p.startMs, interval.startMs)
-      if (overlap > 0) coverage.set(p.id, (coverage.get(p.id) ?? 0) + overlap)
+  for (const { source, ranges } of coverageByMedia(intervals)) {
+    const content = catalogRepository.getContent(source.contentId)
+    if (content?.versionId === source.versionId && source.mediaId && source.mediaId !== content?.audio?.id) continue
+    for (const p of l.byContent.get(source.contentId) ?? []) {
+      if (source.versionId && source.versionId !== p.versionId) continue
+      const overlap = coveredMs(intersectRanges(ranges, p.startMs, p.endMs))
+      if (overlap > 0) coverage.set(p.id, Math.max(coverage.get(p.id) ?? 0, overlap / (p.endMs - p.startMs)))
     }
   }
-  const result = new Map<string, number>()
-  for (const [id, ms] of coverage) {
-    const p = l.passage.get(id)!
-    result.set(id, Math.min(1, ms / (p.endMs - p.startMs)))
-  }
-  return result
+  return coverage
 }
 export const HEARD = 0.5
 

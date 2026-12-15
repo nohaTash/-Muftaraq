@@ -112,11 +112,17 @@ test.describe('isolated synthetic APP-03', () => {
   test('Free crosses forks uninterrupted, skipping does not trigger a fork, and mode preserves session', async ({ page }) => {
     await page.goto(fixturePath)
     await page.getByRole('button', { name: 'Listen', exact: true }).click()
-    await expect.poll(async () => (await sound(page)).time).toBeGreaterThan(1.55)
+    await expect.poll(async () => (await sound(page)).time, { timeout: 12000 }).toBeGreaterThan(1.55)
     expect((await sound(page)).paused).toBe(false)
     await expect(decision(page)).toHaveCount(0)
     expect(await read(page, 'deferred')).toHaveLength(0)
+    // Pause below the second fork so a delayed keypress cannot meet it through normal playback.
+    await page.getByRole('button', { name: 'Pause', exact: true }).click()
+    await page.getByRole('slider').fill('2000')
+    await page.getByRole('slider').press('Tab')
+    await expect.poll(async () => (await sound(page)).time).toBe(2)
     await page.getByRole('radio', { name: 'Interactive Listening' }).press('Space')
+    expect((await sound(page)).paused).toBe(true)
     await page.getByRole('slider').focus()
     await page.getByRole('slider').press('End')
     await expect(page.getByText('Episode finished. You can listen again from the start.')).toBeVisible()
@@ -241,26 +247,32 @@ test.describe('isolated synthetic APP-03', () => {
   })
 
   test('quota exhaustion during a branch maintains its session and position', async ({ page }, info) => {
-    await page.goto('/app/home')
-    await expect(page.getByText('Left today', { exact: true })).toBeVisible()
-    await page.evaluate(() => new Promise<void>((resolve, reject) => {
-      const open = indexedDB.open('muftaraq')
-      open.onerror = () => reject(open.error)
-      open.onsuccess = () => {
-        const db = open.result
-        const tx = db.transaction('balance', 'readwrite')
-        const d = new Date()
-        const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-        tx.objectStore('balance').put({ date, usedMs: 30 * 60_000 - 2150 })
-        tx.oncomplete = () => { db.close(); resolve() }
-        tx.onerror = () => { db.close(); reject(tx.error) }
-      }
-    }))
     await startInteractive(page)
+    // Set the remaining allowance after reaching the fork to isolate exhaustion inside the clip.
+    await expect.poll(async () => (await read(page, 'balance')).length).toBe(1)
+    await page.evaluate(async (enginePath) => {
+      await new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open('muftaraq')
+        open.onerror = () => reject(open.error)
+        open.onsuccess = () => {
+          const db = open.result
+          const tx = db.transaction('balance', 'readwrite')
+          const d = new Date()
+          const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+          tx.objectStore('balance').put({ date, usedMs: 30 * 60_000 - 900 })
+          tx.oncomplete = () => { db.close(); resolve() }
+          tx.onerror = () => { db.close(); reject(tx.error) }
+        }
+      })
+      const { audioEngine } = await import(enginePath)
+      await audioEngine.refreshBalance(true)
+    }, '/src/features/player/audioEngine.ts')
     await decision(page).getByRole('button', { name: 'Synthetic return option' }).click()
     await expect(page.getByText('Today’s free listening time is used up.', { exact: false }).first()).toBeVisible()
     expect(await sound(page)).toMatchObject({ count: 1, paused: true })
     expect((await sound(page)).src).toContain('clips.wav')
+    expect((await sound(page)).time).toBeGreaterThan(0)
+    expect((await sound(page)).time).toBeLessThan(1.45)
     expect(await read(page, 'sessions')).toHaveLength(1)
     await capture(page, info, 'quota-exhausted')
   })

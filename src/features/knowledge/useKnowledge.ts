@@ -3,6 +3,9 @@ import { create } from 'zustand'
 import { knowledgeRepository } from '@/services/repositories/knowledgeRepository'
 import type { Discovery, KnowledgeIndex, SavedItem } from '@/types/knowledge'
 import type { ListeningInterval } from '@/types/listening'
+import { audioEngine } from '@/features/player/audioEngine'
+import { usePlayer } from '@/features/player/playerStore'
+import { usePreferences } from '@/stores/preferencesStore'
 
 // ------------------------------------------------------------------ the offline index
 let indexPromise: Promise<KnowledgeIndex> | null = null
@@ -15,8 +18,9 @@ export function loadKnowledgeIndex() {
       if (!response.ok || !response.headers.get('content-type')?.includes('json')) throw new Error(`index ${response.status}`)
       return response.json() as Promise<KnowledgeIndex>
     })
-  indexPromise ??= fetchIndex('/knowledge/index.local.json')
-    .catch(() => fetchIndex('/knowledge/index.json'))
+  indexPromise ??= (import.meta.env.DEV && import.meta.env.MODE === 'local-media-review'
+    ? fetchIndex('/knowledge/index.local.json').catch(() => fetchIndex('/knowledge/index.json'))
+    : fetchIndex('/knowledge/index.json'))
     .catch((error) => {
       indexPromise = null // allow retry
       throw error
@@ -60,6 +64,8 @@ export type PersonalState = { status: 'loading' } | { status: 'error' } | ({ sta
 /** `refreshKey` lets live screens (the player) re-read intervals as listening progresses. */
 export function usePersonalKnowledge(refreshKey: unknown = null): PersonalState {
   const revision = useKnowledgeRevision((s) => s.revision)
+  const progressRevision = usePlayer((state) => state.progressRevision)
+  const consent = usePreferences((state) => state.listeningHistory)
   const [state, setState] = useState<PersonalState>({ status: 'loading' })
   useEffect(() => {
     let alive = true
@@ -67,7 +73,7 @@ export function usePersonalKnowledge(refreshKey: unknown = null): PersonalState 
       knowledgeRepository.listSaved(),
       knowledgeRepository.listDiscoveries(),
       knowledgeRepository.listDismissed(),
-      knowledgeRepository.listAllIntervals(),
+      audioEngine.listLearningSessions().then((sessions) => sessions.flatMap((session) => session.intervals)),
     ])
       .then(([saved, discoveries, dismissed, intervals]) =>
         alive && setState({ status: 'ready', saved, discoveries, dismissed: new Set(dismissed.map((d) => d.id)), intervals }),
@@ -76,6 +82,6 @@ export function usePersonalKnowledge(refreshKey: unknown = null): PersonalState 
     return () => {
       alive = false
     }
-  }, [revision, refreshKey])
+  }, [revision, refreshKey, consent, progressRevision])
   return state
 }

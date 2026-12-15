@@ -3,14 +3,15 @@ import { Link } from 'react-router'
 import { GitFork, Route } from 'lucide-react'
 import { ContentCover } from '@/features/content/ContentCover'
 import { formatClock } from '@/features/player/listeningMath'
+import { audioEngine } from '@/features/player/audioEngine'
 import { usePlayer } from '@/features/player/playerStore'
 import { useLocalized } from '@/hooks/useLocalized'
 import { useT } from '@/hooks/useT'
 import { paths } from '@/routes/paths'
-import { transitionRepository } from '@/services/repositories/branchingRepository'
 import { catalogRepository } from '@/services/repositories/catalogRepository'
 import { knowledgeRepository } from '@/services/repositories/knowledgeRepository'
 import { cn } from '@/utils/cn'
+import { usePreferences } from '@/stores/preferencesStore'
 import { buildJourneys, type PathJourney, type PathStop } from './personalPathData'
 
 const SHOWN = 3
@@ -22,7 +23,9 @@ const SHOWN = 3
 export function PersonalPath() {
   const t = useT()
   const id = useId()
-  const revision = usePlayer((s) => s.deferredRevision)
+  const revision = usePlayer((s) => s.progressRevision)
+  const currentSession = usePlayer((s) => s.sessionId)
+  const consent = usePreferences((s) => s.listeningHistory)
   const listening = usePlayer((s) => s.transport === 'playing')
   const [journeys, setJourneys] = useState<PathJourney[]>()
   const [failed, setFailed] = useState(false)
@@ -30,12 +33,12 @@ export function PersonalPath() {
 
   useEffect(() => {
     let current = true
-    void Promise.all([knowledgeRepository.listAllIntervals(), knowledgeRepository.listSaved(), transitionRepository.list()])
-      .then(([intervals, saved, transitions]) => {
-        if (current) setJourneys(buildJourneys((contentId) => catalogRepository.getContent(contentId), intervals, saved, transitions))
+    void Promise.all([audioEngine.listLearningSessions(), knowledgeRepository.listSaved()])
+      .then(([sessions, saved]) => {
+        if (current) setJourneys(buildJourneys(catalogRepository.getContent, sessions, saved))
       }, () => { if (current) setFailed(true) })
     return () => { current = false }
-  }, [revision, listening])
+  }, [revision, listening, consent])
 
   const visible = journeys && !all ? journeys.slice(0, SHOWN) : journeys
 
@@ -48,9 +51,12 @@ export function PersonalPath() {
       {journeys && !journeys.length && !failed ? <p className="mt-3 text-small text-ink-muted">{t('path.mine.empty')}</p> : null}
 
       {visible?.map((journey) => (
-        <ol key={journey.stops[0].content.id + journey.lastAt} data-testid="path-journey" className="mt-4">
-          {journey.stops.map((stop, index) => <Stop key={stop.content.id + index} stop={stop} first={index === 0} last={index === journey.stops.length - 1} />)}
-        </ol>
+        <div key={journey.session.id} data-testid="path-journey" className="mt-4">
+          <Link className="text-small text-accent-ink underline" to={paths.app.summary(journey.session.id)}>
+            {t(journey.session.exploration ? 'path.mine.independent' : journey.session.id === currentSession ? 'path.mine.current' : 'path.mine.previous')}
+          </Link>
+          <ol className="mt-2">{journey.stops.map((stop, index) => <Stop key={stop.event.order} stop={stop} first={index === 0} last={index === journey.stops.length - 1} />)}</ol>
+        </div>
       ))}
       {journeys && !all && journeys.length > SHOWN ? (
         <button type="button" onClick={() => setAll(true)} className="min-h-11 text-small text-accent-ink underline underline-offset-2">{t('path.mine.all')} ({journeys.length})</button>
@@ -63,11 +69,9 @@ function Stop({ stop, first, last }: { stop: PathStop; first: boolean; last: boo
   const t = useT()
   const pick = useLocalized()
   const program = catalogRepository.getProgram(stop.content.programId)
-  const total = stop.content.audio?.durationMs ?? 0
+  const total = stop.isPrimary ? stop.content.audio?.durationMs ?? 0 : stop.content.mediaAssets?.find((media) => media.id === stop.event.mediaId)?.durationMs ?? 0
   const pct = total > 0 ? Math.min(100, (stop.heardMs / total) * 100) : 0
-  const via = stop.arrivedVia
-  const from = via && catalogRepository.getContent(via.fromContentId)
-  const dive = via && from?.deepDives?.find((item) => item.id === via.diveId)
+  const via = stop.event.kind !== 'original' ? stop.event : undefined
 
   return (
     <li className="relative ps-10" data-testid="path-stop">
@@ -79,7 +83,7 @@ function Stop({ stop, first, last }: { stop: PathStop; first: boolean; last: boo
       {via ? (
         <p className="mb-1.5 flex items-center gap-1.5 text-caption font-medium text-accent-ink">
           <GitFork className="size-3.5 shrink-0" aria-hidden="true" />
-          <span>{t('path.mine.forked')} <bdi dir="ltr" className="tabular-nums">{formatClock(via.fromMs)}</bdi>{dive ? <> · {pick(dive.topic)}</> : null}</span>
+          <span>{t(via.kind === 'return' ? 'branch.return' : 'branch.current')} · <bdi dir="ltr" className="tabular-nums">{formatClock(via.positionMs)}</bdi></span>
         </p>
       ) : null}
 

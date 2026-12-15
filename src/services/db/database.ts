@@ -4,7 +4,7 @@
  * (spec ch.18: "Repository layer isolates persistence").
  */
 export const DB_NAME = 'muftaraq'
-export const DB_VERSION = 5
+export const DB_VERSION = 6
 
 export type StoreName =
   | 'sessions' | 'intervals' | 'progress' | 'balance' | 'branchCheckpoints' | 'deferred'
@@ -14,6 +14,7 @@ export type StoreName =
   | 'laterDives'
   // v5 — moves between episodes taken through a fork (the personal path)
   | 'transitions'
+  | 'learningEvents'
 
 let dbPromise: Promise<IDBDatabase> | null = null
 
@@ -44,6 +45,10 @@ export function openDatabase(): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains('laterDives')) db.createObjectStore('laterDives', { keyPath: 'id' })
       // v5: one added store.
       if (!db.objectStoreNames.contains('transitions')) db.createObjectStore('transitions', { keyPath: 'id', autoIncrement: true })
+      if (!db.objectStoreNames.contains('learningEvents')) {
+        const events = db.createObjectStore('learningEvents', { keyPath: ['sessionId', 'order'] })
+        events.createIndex('bySession', 'sessionId')
+      }
     }
     request.onsuccess = () => {
       const db = request.result

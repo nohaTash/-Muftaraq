@@ -13,7 +13,7 @@ test.use({ baseURL: reviewOrigin, locale: 'en-US', reducedMotion: 'reduce' })
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('muftaraq:preferences', JSON.stringify({
-      version: 1, state: { locale: 'en', theme: 'system', decisionSeconds: 5 },
+      version: 1, state: { locale: 'en', theme: 'system', decisionSeconds: 5, listeningHistory: true },
     }))
     const state = Object.assign(window, { reviewAudio: [] as HTMLAudioElement[] })
     window.Audio = new Proxy(window.Audio, {
@@ -71,15 +71,15 @@ async function openPlayer(page: Page, mode: 'Listen' | 'Interactive Listening') 
   await page.getByText(/^\W*2×\W*$/).click()
 }
 
-for (const point of episodeDraft.forks) {
-  const choice = point.options[0]
-  test(`real audio follows ${choice.id} and returns to its authored anchor`, async ({ page }) => {
+for (const point of episodeDraft.forks) for (const choice of point.options) {
+  test(`real audio follows ${choice.id} and returns to its authored anchor`, async ({ page }, info) => {
     test.setTimeout(60_000)
     await openPlayer(page, 'Interactive Listening')
     await page.getByText('Branching settings', { exact: true }).click()
     await page.getByRole('checkbox', { name: 'Remember this session’s path on this device' }).check()
     await seekBeforeFork(page, point.atMs)
     await expect(decision(page)).toContainText(point.context.en)
+    await page.screenshot({ path: info.outputPath('intra-content-branch-and-return.png') })
     expect(await audioState(page)).toMatchObject({ count: 1, paused: true, source: expect.stringContaining(originalFile) })
     expect(Math.abs((await audioState(page)).position - point.atMs)).toBeLessThan(150)
     await expect.poll(async () => (await rows(page, 'balance')).length).toBe(1)
@@ -152,7 +152,7 @@ test('the Arabic review is labeled RTL and available only from the review origin
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl')
   await expect(page.getByRole('heading', { level: 1, name: /مسودة للمراجعة/ })).toBeVisible()
   await expect(page.getByRole('button', { name: 'الاستماع التفاعلي', exact: true })).toBeVisible()
-  await page.goto(`http://localhost:5173${details}`)
+  await page.goto(`http://127.0.0.1:5173${details}`)
   await expect(page.getByRole('heading', { level: 1, name: 'Episode 2 with Seif El-Din' })).toBeVisible()
   await expect(page.getByRole('heading', { level: 1, name: /مسودة للمراجعة|Editorial review draft/ })).toHaveCount(0)
   await expect(page.getByRole('button', { name: /الاستماع التفاعلي|Interactive Listening/ })).toHaveCount(0)

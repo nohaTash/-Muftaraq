@@ -16,7 +16,7 @@ describe('preferences store', () => {
   it('persists to localStorage under the key the pre-paint script reads', () => {
     act(() => usePreferences.getState().setTheme('light'))
     const stored = JSON.parse(localStorage.getItem('muftaraq:preferences')!)
-    expect(stored.state).toEqual({ locale: 'ar', theme: 'light', studioSidebarCollapsed: false, decisionSeconds: 15 })
+    expect(stored.state).toEqual({ locale: 'ar', theme: 'light', studioSidebarCollapsed: false, decisionSeconds: 15, listeningHistory: false })
   })
 
   it('toggles the Studio sidebar', () => {

@@ -3,6 +3,7 @@ import { GitFork, CornerDownLeft } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { SegmentedControl } from '@/components/ui/SegmentedControl'
 import { activeClip } from '@/features/branching/branchingEngine'
+import { catalogRepository } from '@/services/repositories/catalogRepository'
 import { useLocalized } from '@/hooks/useLocalized'
 import { useT } from '@/hooks/useT'
 import { usePreferences } from '@/stores/preferencesStore'
@@ -92,8 +93,14 @@ export function InteractiveDecision({ graph }: { graph?: BranchGraph }) {
               onClick={() => audioEngine.resolveDecision(pending.id, { optionId: option.id })}>
               <span className="block text-body font-semibold text-ink">{pick(option.title)}</span>
               <span id={`fork-option-${option.id}`} className="mt-1 block text-small text-ink-muted">
-                {pick(option.purpose)} · <bdi>{formatClock(option.path.clips.reduce((sum, clip) => sum + clip.endMs - clip.startMs, 0))}</bdi>
+                {pick(option.purpose)} · {t(`details.branch.${option.path.kind}`)} · <bdi>{formatClock(option.path.clips.reduce((sum, clip) => sum + clip.endMs - clip.startMs, 0))}</bdi>
               </span>
+              {option.path.clips.some((clip) => clip.source?.contentId && clip.source.contentId !== graph?.contentId) ? (
+                <span className="block text-caption text-ink-muted">{[...new Set(option.path.clips.map((clip) => {
+                  const destination = catalogRepository.getContent(clip.source?.contentId ?? graph?.contentId)
+                  return destination ? pick(destination.title) : pick(clip.title)
+                }))].join(' · ')}</span>
+              ) : null}
             </button>
           </li>
         ))}

@@ -73,13 +73,22 @@ test.describe('Phase 02 — global player (Free Listening)', () => {
   })
 
   test('speed changes and Studio pauses personal playback', async ({ page }) => {
+    await page.addInitScript(() => {
+      const monitor = Object.assign(window, { testedAudio: null as HTMLAudioElement | null })
+      window.Audio = new Proxy(window.Audio, { construct(target, args) {
+        const element = Reflect.construct(target, args) as HTMLAudioElement
+        monitor.testedAudio = element
+        return element
+      } })
+    })
     await page.goto('/app/content/CC-WMEG-02')
     await page.getByRole('button', { name: 'استمع', exact: true }).click()
     await expect(page.getByRole('button', { name: 'إيقاف مؤقت' })).toBeVisible()
     await page.getByText(/^\W*2×\W*$/).click()
     const a = await positionSec(page)
-    await page.waitForTimeout(2000)
-    expect((await positionSec(page)) - a).toBeGreaterThan(3) // ~4 s of media in 2 s
+    await expect.poll(() => page.evaluate(() =>
+      (window as Window & { testedAudio?: HTMLAudioElement }).testedAudio?.playbackRate)).toBe(2)
+    await expect.poll(async () => (await positionSec(page)) - a).toBeGreaterThan(3)
 
     // In-app navigation (no reload): App → Profile → Studio
     await page.getByRole('link', { name: 'الملف الشخصي' }).first().click()

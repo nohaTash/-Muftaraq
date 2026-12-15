@@ -1,6 +1,12 @@
-import { canPlayContent, type Bilingual, type Content, type MediaAsset } from '@/types/media'
-import type { BranchCheckpoint, BranchClip, BranchGraph, BranchSession, DecisionSeconds, ForkChoice, ForkDecision, ForkPoint } from '@/types/branching'
+import { canPlayContent, mediaSourceUrl, type Bilingual, type Content, type MediaAsset } from '@/types/media'
+import { DECISION_SECONDS, type BranchCheckpoint, type BranchClip, type BranchGraph, type BranchSession, type DecisionSeconds, type ForkChoice, type ForkDecision, type ForkPoint } from '@/types/branching'
 import { PLAYBACK_RATES } from '@/features/player/listeningMath'
+import { catalogRepository } from '@/services/repositories/catalogRepository'
+
+// The editorial catalog validates its own intra-content graph during module initialization.
+function findCatalogContent(id: string | undefined) {
+  return catalogRepository.getContent(id)
+}
 
 export const emptyBranchSession = (): BranchSession => ({
   mode: 'free',
@@ -19,8 +25,22 @@ function hasText(value: Bilingual) {
 
 function authorized(media: MediaAsset) {
   const license = media.license
-  return media.kind === 'licensed' && Boolean(media.id && media.url && Number.isSafeInteger(media.durationMs) && media.durationMs > 0 &&
+  return media.kind === 'licensed' && media.rights !== 'unconfirmed' && Boolean(media.id && mediaSourceUrl(media) && Number.isSafeInteger(media.durationMs) && media.durationMs > 0 &&
     license.name && license.url && license.sourceTitle && license.sourceUrl && hasText(license.author))
+}
+
+export function clipIdentity(origin: Content, clip: BranchClip) {
+  return clip.source ?? { contentId: origin.id, versionId: origin.versionId, mediaId: clip.media.id }
+}
+
+export function resolveClipSource(origin: Content, clip: BranchClip, find = findCatalogContent) {
+  const identity = clipIdentity(origin, clip)
+  const content = identity.contentId === origin.id ? origin : find(identity.contentId)
+  if (!canPlayContent(content) || content.versionId !== identity.versionId || identity.mediaId !== clip.media.id) return
+  const media = [content.audio, ...(content.mediaAssets ?? [])].find((asset) => asset.id === identity.mediaId)
+  if (!media || !authorized(media) || mediaSourceUrl(media) !== mediaSourceUrl(clip.media) ||
+      media.durationMs !== clip.media.durationMs || Boolean(media.video) !== Boolean(clip.media.video)) return
+  return { content, media, identity }
 }
 
 export function availableClip(clip: BranchClip) {
@@ -29,7 +49,7 @@ export function availableClip(clip: BranchClip) {
 }
 
 /** The supported authored topology is forward original playback with linear branch clips. */
-export function validateGraph(content: Content, graph: BranchGraph): string[] {
+export function validateGraph(content: Content, graph: BranchGraph, find = findCatalogContent): string[] {
   if (!canPlayContent(content) || !authorized(content.audio) || graph.contentId !== content.id ||
       graph.versionId !== content.versionId || !graph.forks.length) return ['content']
   const errors: string[] = []
@@ -45,6 +65,7 @@ export function validateGraph(content: Content, graph: BranchGraph): string[] {
         !Number.isSafeInteger(fork.atMs) || fork.atMs <= 0 || fork.atMs >= content.audio.durationMs ||
         fork.atMs < segment.startMs || fork.atMs > segment.endMs || !hasText(fork.context)) errors.push('fork-position')
     if (fork.options.length < 2 || fork.options.length > 3) errors.push('options')
+    if (fork.decisionSeconds !== undefined && !DECISION_SECONDS.includes(fork.decisionSeconds)) errors.push('timer')
     const fallback = fork.defaultChoice
     if (fallback !== 'continue' && (!fallback || !fork.options.some((option) => option.id === fallback.optionId))) errors.push('default')
     for (const option of fork.options) {
@@ -55,7 +76,7 @@ export function validateGraph(content: Content, graph: BranchGraph): string[] {
       for (const clip of path.clips) {
         if (!clip.id || ids.has(clip.id) || !hasText(clip.title)) errors.push('repeated-clip')
         ids.add(clip.id)
-        if (!availableClip(clip)) errors.push('clip-media')
+        if (!availableClip(clip) || !resolveClipSource(content, clip, find)) errors.push('clip-media')
       }
       if (path.kind === 'return') {
         if (!Number.isSafeInteger(path.returnAtMs) || path.returnAtMs < fork.atMs || path.returnAtMs >= content.audio.durationMs) errors.push('return-anchor')
@@ -65,11 +86,42 @@ export function validateGraph(content: Content, graph: BranchGraph): string[] {
   return errors
 }
 
-export function getBranchGraph(content: Content | undefined): BranchGraph | undefined {
-  const graph = content?.branchGraph
-  if (!content || !graph) return
+/** Imports Hanouf's authored links as divergent options on their original anchor. */
+function legacyForks(content: Content, find: typeof catalogRepository.getContent): ForkPoint[] {
+  const groups = new Map<number, NonNullable<Content['deepDives']>>()
+  for (const link of content.deepDives ?? []) {
+    if (Number.isSafeInteger(link.endMs) && link.endMs > link.startMs && link.endMs <= (content.audio?.durationMs ?? 0)) {
+      groups.set(link.startMs, [...(groups.get(link.startMs) ?? []), link])
+    }
+  }
+  return [...groups].flatMap(([atMs, links]) => {
+    const segment = content.segments.find((item) => item.startMs <= atMs && item.endMs > atMs)
+    if (!segment || links.length < 2 || links.length > 3) return []
+    const options = links.flatMap((link) => {
+      const target = find(link.targetContentId)
+      if (!canPlayContent(target)) return []
+      return [{
+        id: link.id, title: target.title, purpose: link.reason,
+        path: { kind: 'divergent' as const, clips: [{
+          id: `dive-clip:${link.id}`, title: target.title, media: target.audio,
+          source: { contentId: target.id, versionId: target.versionId, mediaId: target.audio.id },
+          startMs: link.targetStartMs, endMs: target.audio.durationMs,
+        }] },
+      }]
+    })
+    if (options.length !== links.length) return []
+    return [{ id: `dive:${atMs}`, atMs, segmentId: segment.id, context: links[0].topic, options, defaultChoice: 'continue', autoDefer: false }]
+  })
+}
+
+export function getBranchGraph(content: Content | undefined, find = findCatalogContent): BranchGraph | undefined {
+  if (!content) return
   try {
-    if (!validateGraph(content, graph).length) return graph
+    const authored = content.branchGraph
+    if (authored && validateGraph(content, authored, find).length) return
+    const legacy = legacyForks(content, find).filter((fork) => !authored?.forks.some((item) => item.atMs === fork.atMs))
+    const graph = legacy.length ? { contentId: content.id, versionId: content.versionId, forks: [...(authored?.forks ?? []), ...legacy] } : authored
+    if (graph && !validateGraph(content, graph, find).length) return graph
   } catch {
     // A malformed imported graph must leave original listening available.
   }
@@ -83,7 +135,8 @@ export function encounterFork(state: BranchSession, fork: ForkPoint, sessionId: 
   if (state.mode !== 'interactive' || state.pending || state.active || state.pathCompleted) return state
   const id = JSON.stringify([sessionId, fork.id])
   if (state.decisions.some((decision) => decision.encounterId === id)) return state
-  return { ...state, pending: { id, forkId: fork.id, remainingMs: seconds === null ? null : seconds * 1000, suspended: false } }
+  const timer = fork.decisionSeconds === undefined ? seconds : fork.decisionSeconds
+  return { ...state, pending: { id, forkId: fork.id, remainingMs: timer === null ? null : timer * 1000, suspended: false } }
 }
 
 /** Synchronous compare-and-resolve. The receiver must publish this state before async work. */
@@ -121,10 +174,10 @@ export function afterClip(graph: BranchGraph | undefined, active: BranchSession[
   return { kind: 'end' } as const
 }
 
-export function restoreBranch(content: Content, checkpoint: BranchCheckpoint, sessionId: string): BranchSession | undefined {
+export function restoreBranch(content: Content, checkpoint: BranchCheckpoint, sessionId: string, inMemory = false): BranchSession | undefined {
   const graph = getBranchGraph(content)
   if (!graph || checkpoint.contentId !== content.id || checkpoint.versionId !== content.versionId ||
-      checkpoint.sessionId !== sessionId || !checkpoint.branch.remember || !PLAYBACK_RATES.some((rate) => rate === checkpoint.rate) ||
+      checkpoint.sessionId !== sessionId || (!inMemory && !checkpoint.branch.remember) || !PLAYBACK_RATES.some((rate) => rate === checkpoint.rate) ||
       !Number.isFinite(checkpoint.originalMs) || checkpoint.originalMs < 0 || checkpoint.originalMs > (content.audio?.durationMs ?? 0)) return undefined
   const branch = checkpoint.branch
   const current = activeClip(graph, branch.active)

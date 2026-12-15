@@ -1,5 +1,5 @@
 import { useEffect, type RefObject } from 'react'
-import { useOutletContext, useParams } from 'react-router'
+import { useLocation, useOutletContext, useParams } from 'react-router'
 import { SearchX } from 'lucide-react'
 import { StateView } from '@/components/feedback/StateView'
 import { ButtonLink } from '@/components/ui/Button'
@@ -23,7 +23,9 @@ export default function ContentDetailsPage() {
   const { contentId } = useParams()
   const content = catalogRepository.getContent(contentId)
   const homeReturn = useOutletContext<RefObject<string> | undefined>()
-  const returnTo = homeReturn?.current ?? paths.app.home
+  const { state } = useLocation()
+  const returnTo = typeof state?.homeReturn === 'string' && /^\/app\/home(?:[?#]|$)/.test(state.homeReturn)
+    ? state.homeReturn : homeReturn?.current ?? paths.app.home
 
   if (!content) {
     return <StateView headingLevel="h1" icon={<SearchX />} title={t('content.notFound.title')} body={t('content.notFound.body')} action={<ButtonLink to={returnTo}>{t('nav.app.home')}</ButtonLink>} />

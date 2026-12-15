@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react'
 import { useSearchParams } from 'react-router'
 import { HomeDiscovery } from '@/features/home/HomeDiscovery'
 import { ContinueListening, EditorialShelf, HomeIntro, ProgramIndex } from '@/features/home/HomeEditorial'
@@ -15,6 +16,8 @@ const editorialIds = ['EP-001', 'EP-003', 'EP-005']
 export default function HomePage() {
   const t = useT()
   const [parameters, setParameters] = useSearchParams()
+  const nextParameters = useRef(parameters)
+  useLayoutEffect(() => { nextParameters.current = parameters }, [parameters])
   const online = useOnline()
   const query = parameters.get('q') ?? ''
   const categoryId = catalogRepository.getCategory(parameters.get('category') ?? '')?.id ?? null
@@ -31,12 +34,11 @@ export default function HomePage() {
   const recent = recentlyPublished(contents).filter(canPlayContent)
 
   const update = (key: 'q' | 'category', value: string) => {
-    setParameters((current) => {
-      const next = new URLSearchParams(current)
-      if (value) next.set(key, value)
-      else next.delete(key)
-      return next
-    }, { replace: true, preventScrollReset: true })
+    const next = new URLSearchParams(nextParameters.current)
+    if (value) next.set(key, value)
+    else next.delete(key)
+    nextParameters.current = next
+    setParameters(next, { replace: true, preventScrollReset: true, flushSync: true })
   }
 
   return (

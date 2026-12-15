@@ -12,7 +12,7 @@ export const CHECKPOINT_MS = 5_000
  * Union of listened media ranges (spec APP-04: "use union of listened media
  * intervals, not last position"). Overlaps from replays are merged.
  */
-export function mergeIntervals(intervals: Pick<ListeningInterval, 'startMs' | 'endMs'>[]) {
+export function mergeIntervals(intervals: readonly Pick<ListeningInterval, 'startMs' | 'endMs'>[]) {
   const sorted = intervals
     .filter((i) => i.endMs > i.startMs)
     .map((i) => ({ startMs: i.startMs, endMs: i.endMs }))
@@ -26,8 +26,32 @@ export function mergeIntervals(intervals: Pick<ListeningInterval, 'startMs' | 'e
   return merged
 }
 
-export const coveredMs = (intervals: Pick<ListeningInterval, 'startMs' | 'endMs'>[]) =>
+export const coveredMs = (intervals: readonly Pick<ListeningInterval, 'startMs' | 'endMs'>[]) =>
   mergeIntervals(intervals).reduce((sum, i) => sum + (i.endMs - i.startMs), 0)
+
+export function intersectRanges(intervals: readonly Pick<ListeningInterval, 'startMs' | 'endMs'>[], startMs: number, endMs: number) {
+  return intervals.map((interval) => ({ startMs: Math.max(startMs, interval.startMs), endMs: Math.min(endMs, interval.endMs) }))
+}
+
+/** A coordinate only has meaning within its content, version and media asset. */
+export function coverageByMedia(intervals: readonly ListeningInterval[]) {
+  const groups = new Map<string, ListeningInterval[]>()
+  for (const interval of intervals) {
+    // Old branch rows used the origin content ID with destination coordinates.
+    if (interval.branch && (!interval.versionId || !interval.mediaId)) continue
+    const key = JSON.stringify([interval.contentId, interval.versionId, interval.mediaId])
+    const group = groups.get(key)
+    if (group) group.push(interval)
+    else groups.set(key, [interval])
+  }
+  return [...groups.values()].map((ranges) => ({
+    source: ranges[0],
+    ranges: mergeIntervals(ranges),
+    uniqueMs: coveredMs(ranges),
+    mediaMs: ranges.reduce((sum, range) => sum + range.endMs - range.startMs, 0),
+    wallMs: ranges.reduce((sum, range) => sum + range.wallMs, 0),
+  }))
+}
 
 /** Local calendar date key, e.g. '2026-12-05'. Reset timezone policy is TBD (AUD-06). */
 export function localDateKey(date = new Date()) {

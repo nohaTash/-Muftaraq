@@ -1,45 +1,54 @@
 import { describe, expect, it } from 'vitest'
 import { buildJourneys } from '@/features/home/personalPathData'
+import { coverageByMedia } from '@/features/player/listeningMath'
 import type { Content } from '@/types/media'
-import type { ListeningInterval } from '@/types/listening'
+import type { LearningEvent, ListeningInterval, SessionEvidence } from '@/types/listening'
 
-const episode = (id: string, minutes: number): Content => ({
-  id, versionId: `${id}-v1`, programId: 'P', type: 'traditional', language: 'ar',
-  title: { ar: id, en: id }, description: { ar: '', en: '' }, origin: 'real',
-  audio: { durationMs: minutes * 60_000 } as Content['audio'],
-  segments: [0, 1, 2].map((i) => ({ id: `${id}-S${i}`, contentId: id, index: i, startMs: i * 120_000, endMs: (i + 1) * 120_000, title: { ar: `s${i}`, en: `s${i}` } })),
-}) as Content
-const catalog = new Map([['A', episode('A', 6)], ['B', episode('B', 6)]])
-const heard = (contentId: string, startMs: number, endMs: number, at: string, branch?: ListeningInterval['branch']): ListeningInterval =>
-  ({ sessionId: 's', contentId, startMs, endMs, wallMs: endMs - startMs, recordedAt: at, ...(branch ? { branch } : {}) })
+const at = '2026-12-16T09:00:00Z'
+const names = (id: string) => ({ ar: id, en: id })
+const episode = (id: string): Content => ({
+  id, versionId: `${id}-v1`, programId: 'P', type: 'traditional', origin: 'real',
+  title: names(id), description: names(id), audio: { id: `${id}-media`, durationMs: 360_000 } as Content['audio'],
+  segments: [{ id: `${id}-s`, contentId: id, index: 0, startMs: 0, endMs: 120_000, title: names(id) }],
+})
+const catalog = new Map([['A', episode('A')], ['B', episode('B')]])
+const get = (id: string) => catalog.get(id)
+const event = (contentId: string, order: number, kind: LearningEvent['kind'], sessionId = 's'): LearningEvent =>
+  ({ sessionId, contentId, versionId: `${contentId}-v1`, mediaId: `${contentId}-media`, order, kind, at, positionMs: 0 })
+const heard = (from: LearningEvent, startMs: number, endMs: number): ListeningInterval => ({
+  sessionId: from.sessionId, contentId: from.contentId, versionId: from.versionId, mediaId: from.mediaId,
+  visit: from.order, startMs, endMs, wallMs: (endMs - startMs) / 2, recordedAt: at,
+})
+const trace = (events: LearningEvent[], intervals: ListeningInterval[], id = 's'): SessionEvidence => ({
+  session: { id, contentId: 'A', versionId: 'A-v1', mode: 'interactive', startedAt: at, completedAt: null }, events, intervals,
+})
 
 describe('personal path', () => {
-  const move = (from: string, to: string, at: string, diveId = 'D1') => ({ fromContentId: from, fromMs: 60_000, toContentId: to, toMs: 0, diveId, at })
-  const intervals = [
-    heard('A', 0, 90_000, '2026-12-15T09:00:00Z'),
-    heard('A', 60_000, 150_000, '2026-12-15T09:05:00Z'), // overlaps: counted once
-    heard('A', 0, 999_000, '2026-12-15T09:06:00Z', { forkId: 'f', optionId: 'o', clipId: 'c', assetId: 'x' }), // branch clock: ignored
-    heard('B', 0, 30_000, '2026-12-15T10:00:00Z'),
-  ]
-
-  it('is built only from forks actually taken; episodes heard on their own are not on it', () => {
-    expect(buildJourneys((id) => catalog.get(id), intervals, [], [])).toEqual([])
-    const [journey] = buildJourneys((id) => catalog.get(id), intervals, [], [move('A', 'B', '2026-12-15T09:59:00Z')])
-    expect(journey.stops.map((stop) => stop.content.id)).toEqual(['A', 'B'])
-    expect(journey.stops[0].heardMs).toBe(150_000)
-    expect(journey.stops[0].sections.map((s) => s.index)).toEqual([0]) // section 1: only 30 s of 120 s heard
-    expect(journey.stops[0].arrivedVia).toBeUndefined()
-    expect(journey.stops[1].arrivedVia?.diveId).toBe('D1')
+  it('measures each visit before its transition and keeps distinct sessions and repeat visits', () => {
+    const origin = event('A', 1, 'original')
+    const branch = event('B', 4, 'clip')
+    const back = event('A', 6, 'return')
+    const again = event('B', 8, 'clip')
+    const other = event('A', 1, 'original', 'other')
+    const intervals = [heard(origin, 0, 80_000), heard(origin, 60_000, 100_000), heard(branch, 1000, 5000),
+      heard(back, 100_000, 120_000), heard(again, 1000, 2000), heard(other, 0, 120_000)]
+    const journeys = buildJourneys(get, [
+      trace([origin, event('A', 3, 'decision'), branch, back, again], intervals),
+      trace([other], [heard(other, 0, 120_000)], 'other'),
+    ], [])
+    expect(journeys).toHaveLength(2)
+    expect(journeys[0].stops.map((stop) => [stop.content.id, stop.heardMs])).toEqual([
+      ['A', 100_000], ['B', 4000], ['A', 20_000], ['B', 1000],
+    ])
+    expect(journeys[0].stops[0].sections).toHaveLength(1)
   })
 
-  it('chains moves into one journey, ignores repeats, and opens a new journey for an unrelated move', () => {
-    const journeys = buildJourneys((id) => catalog.get(id), intervals, [], [
-      move('A', 'B', '2026-12-15T09:59:00Z'),
-      move('A', 'B', '2026-12-15T10:01:00Z'), // same fork again
-      move('B', 'A', '2026-12-15T10:05:00Z', 'D2'), // continues from B
-      move('X', 'A', '2026-12-15T10:06:00Z'), // unknown episode: ignored
+  it('excludes failed destination starts and separates otherwise identical media clocks', () => {
+    expect(buildJourneys(get, [trace([event('B', 2, 'unavailable')], [])], [])).toEqual([])
+    const a = heard(event('A', 1, 'original'), 0, 10_000)
+    const groups = coverageByMedia([a, { ...a, versionId: 'A-v2' }, { ...a, mediaId: 'alternate' }, a])
+    expect(groups.map((group) => [group.uniqueMs, group.mediaMs, group.wallMs])).toEqual([
+      [10_000, 20_000, 10_000], [10_000, 10_000, 5000], [10_000, 10_000, 5000],
     ])
-    expect(journeys).toHaveLength(1)
-    expect(journeys[0].stops.map((stop) => stop.content.id)).toEqual(['A', 'B', 'A'])
   })
 })

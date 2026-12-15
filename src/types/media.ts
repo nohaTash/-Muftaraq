@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 import type { BranchGraph } from './branching'
 
 /** Text in both languages — used for seed/content data (UI copy lives in src/locales). */
@@ -58,6 +59,25 @@ export interface MediaAsset {
   video?: { width: number; height: number }
   /** 'unconfirmed' = real third-party media used for local testing only — not cleared for publication. */
   rights?: 'cleared' | 'unconfirmed'
+  available?: boolean
+}
+
+export interface MediaIdentity {
+  contentId: string
+  versionId: string
+  mediaId: string
+}
+
+/** Local assets and future hosted assets share the same URL contract. */
+export function mediaSourceUrl(media: MediaAsset) {
+  if (media.available === false) return undefined
+  if (media.url.startsWith('/') && !media.url.startsWith('//') && !media.url.includes('\\')) return media.url
+  try {
+    const source = new URL(media.url)
+    if (source.protocol === 'https:' && !source.username && !source.password) return source.href
+  } catch {
+    return undefined
+  }
 }
 
 export interface ContentSegment {
@@ -91,6 +111,8 @@ export interface Content {
   playbackRestricted?: boolean
   /** null = no authorized audio yet → cannot play. */
   audio: MediaAsset | null
+  /** Optional additional assets authored and licensed for this immutable version. */
+  mediaAssets?: readonly MediaAsset[]
   segments: ContentSegment[]
   branchGraph?: BranchGraph
   /** Authored "go deeper" links: while this range plays, suggest a deeper episode on that point. */
@@ -116,5 +138,6 @@ export interface DeepDive {
 }
 
 export function canPlayContent(content: Content | undefined): content is Content & { audio: MediaAsset } {
-  return Boolean(content?.audio && !content.playbackRestricted)
+  return Boolean(content?.audio && !content.playbackRestricted && mediaSourceUrl(content.audio) &&
+    (content.audio.rights !== 'unconfirmed' || import.meta.env.MODE === 'local-media-review' && import.meta.env.DEV))
 }

@@ -1,10 +1,12 @@
-import type { Bilingual, MediaAsset } from './media'
+import type { Bilingual, MediaAsset, MediaIdentity } from './media'
 import type { ListeningMode } from './listening'
 
 export interface BranchClip {
   id: string
   title: Bilingual
   media: MediaAsset
+  /** Older intra-content graphs are resolved against their original version's assets. */
+  source?: MediaIdentity
   startMs: number
   endMs: number
   restricted?: boolean
@@ -32,6 +34,8 @@ export interface ForkPoint {
   context: Bilingual
   options: readonly ForkOption[]
   defaultChoice: Exclude<ForkChoice, 'defer'>
+  decisionSeconds?: DecisionSeconds
+  autoDefer?: boolean
 }
 
 export interface BranchGraph {

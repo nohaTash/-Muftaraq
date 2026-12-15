@@ -1,5 +1,5 @@
 import { useId, useRef, type KeyboardEvent, type ReactNode } from 'react'
-import { useSearchParams } from 'react-router'
+import { useLocation, useSearchParams } from 'react-router'
 import { useT } from '@/hooks/useT'
 import { usePreferences } from '@/stores/preferencesStore'
 import { cn } from '@/utils/cn'
@@ -11,6 +11,7 @@ export function ContentDetailsTabs({ overview, knowledge, related }: Record<Tab,
   const t = useT()
   const rtl = usePreferences((s) => s.locale === 'ar')
   const [params, setParams] = useSearchParams()
+  const { state } = useLocation()
   const id = useId()
   const buttons = useRef<(HTMLButtonElement | null)[]>([])
   const selected = tabs.find((tab) => tab === params.get('tab')) ?? 'overview'
@@ -21,7 +22,7 @@ export function ContentDetailsTabs({ overview, knowledge, related }: Record<Tab,
     const next = new URLSearchParams(params)
     if (tab === 'overview') next.delete('tab')
     else next.set('tab', tab)
-    setParams(next, { replace: true, preventScrollReset: true })
+    setParams(next, { replace: true, preventScrollReset: true, state })
   }
 
   function move(event: KeyboardEvent<HTMLButtonElement>, index: number) {

@@ -13,11 +13,11 @@ import { saveNoteAtMoment } from './saveActions'
 import { useKnowledgeIndex } from './useKnowledge'
 
 /** "Write a note" under the video / cover — saved to My Knowledge at the current moment, without pausing. */
-export function NoteComposer({ content }: { content: Content }) {
+export function NoteComposer({ content, branchMedia = false }: { content: Content; branchMedia?: boolean }) {
   const t = useT()
   const id = useId()
   const indexState = useKnowledgeIndex()
-  const originalMs = usePlayer((s) => s.originalMs)
+  const positionMs = usePlayer((s) => branchMedia ? s.positionMs : s.originalMs)
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<{ key: TranslationKey; ok: boolean } | null>(null)
@@ -27,7 +27,7 @@ export function NoteComposer({ content }: { content: Content }) {
     try {
       const at = usePlayer.getState()
       const result = await saveNoteAtMoment(indexState.status === 'ready' ? indexState.index : undefined,
-        { contentId: content.id, versionId: content.versionId, originalMs: at.originalMs, sessionId: at.sessionId }, text)
+        { contentId: content.id, versionId: content.versionId, originalMs: branchMedia ? at.positionMs : at.originalMs, sessionId: at.sessionId }, text)
       setMessage({ key: result.status === 'saved' ? 'k.saved.idea' : 'k.saved.duplicate', ok: true })
       if (result.status === 'saved') setText('')
     } catch {
@@ -41,7 +41,7 @@ export function NoteComposer({ content }: { content: Content }) {
     <CollapsiblePanel storageKey="note" icon={<NotebookPen aria-hidden="true" />} title={t('k.note.title')}>
       <form className="p-3 sm:p-4" onSubmit={(e) => { e.preventDefault(); if (text.trim()) void save() }}>
         <label htmlFor={`${id}-text`} className="text-small text-ink-muted">
-          {t('k.note.at')} <bdi dir="ltr" className="tabular-nums font-medium text-ink">{formatClock(originalMs)}</bdi>
+          {t('k.note.at')} <bdi dir="ltr" className="tabular-nums font-medium text-ink">{formatClock(positionMs)}</bdi>
         </label>
         <textarea id={`${id}-text`} dir="auto" rows={2} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)}
           placeholder={t('k.note.placeholder')}

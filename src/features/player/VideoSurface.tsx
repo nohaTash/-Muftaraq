@@ -13,7 +13,7 @@ import { usePlayer } from './playerStore'
 export function VideoSurface({ content }: { content: Content }) {
   const t = useT()
   const ref = useRef<HTMLDivElement>(null)
-  const loaded = usePlayer((s) => s.contentId === content.id)
+  const loaded = usePlayer((s) => Boolean(s.contentId))
   const transport = usePlayer((s) => s.transport)
   const video = content.audio?.video
   const ready = loaded && transport !== 'idle'
@@ -37,7 +37,7 @@ export function VideoSurface({ content }: { content: Content }) {
       element.removeEventListener('click', toggle)
       document.removeEventListener('fullscreenchange', onFullscreen)
       element.controls = false
-      mediaHost().appendChild(element)
+      if (audioEngine.videoElement() === element) mediaHost().appendChild(element)
     }
   }, [ready])
 

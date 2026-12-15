@@ -4,7 +4,6 @@ import { audioEngine } from '@/features/player/audioEngine'
 import { FREE_DAILY_ALLOWANCE_MS } from '@/features/player/listeningMath'
 import { usePlayer } from '@/features/player/playerStore'
 import { paths } from '@/routes/paths'
-import { listeningRepository } from '@/services/repositories/listeningRepository'
 import type { ListeningInterval, PlaybackProgress } from '@/types/listening'
 import { canPlayContent, type Content } from '@/types/media'
 
@@ -36,9 +35,9 @@ export function useDetailsPlayback(content: Content) {
     if (!playable) return
     let cancelled = false
     async function read() {
-      const progress = await listeningRepository.getProgressForVersion(content.id, content.versionId)
+      const progress = await audioEngine.getProgress(content)
       const id = sessionId ?? progress?.sessionId
-      const intervals = id ? await listeningRepository.getIntervals(id) : []
+      const intervals = id ? (await audioEngine.summaryEvidence(id))?.intervals ?? [] : []
       if (cancelled) return
       setHistory({ progress, intervals })
       setHistoryFailed(false)

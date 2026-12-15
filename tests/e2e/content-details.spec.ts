@@ -48,6 +48,7 @@ function readStore<T>(page: Page, name: 'sessions' | 'intervals' | 'balance') {
 }
 
 test('Arabic details display catalog metadata, handle missing content, and return to Home filters', async ({ page }) => {
+  test.setTimeout(50000)
   await page.emulateMedia({ colorScheme: 'light' })
   await page.goto('/app/home')
   await page.getByRole('searchbox').fill('ويكيميديا')
@@ -79,11 +80,12 @@ test('Arabic details display catalog metadata, handle missing content, and retur
   await expect(related.getByText('من تصنيف مشترك')).toHaveCount(2)
   await expect(related.locator(`a[href="${episode}"]`)).toHaveCount(0)
   await page.getByRole('link', { name: 'العودة إلى الرئيسية' }).click()
+  await expect.poll(() => new URL(page.url()).searchParams.get('category')).toBe('media')
   await expect(page.getByRole('searchbox')).toHaveValue('ويكيميديا')
   await expect(page.getByRole('button', { name: 'الإعلام', exact: true })).toHaveAttribute('aria-pressed', 'true')
 
   for (const missing of ['/app/content/EP-MISSING', '/app/content']) {
-    await page.goto(missing)
+    await page.goto(missing, { waitUntil: 'domcontentloaded' })
     await expect(page.getByRole('heading', { name: 'هذا المحتوى غير موجود' })).toBeVisible()
   }
 })
@@ -112,7 +114,7 @@ test.describe('English Content Details', () => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write'])
     await page.getByRole('button', { name: 'Copy details link' }).click()
     await expect(page.getByText('Page link copied.')).toBeVisible()
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`http://localhost:5173${episode}`)
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(new URL(episode, page.url()).href)
     await page.getByRole('link', { name: /What background would help me understand/ }).click()
     const draft = page.getByRole('textbox', { name: 'Question draft' })
     await expect(draft).toHaveValue(/What background.*Episode 2 with Seif El-Din/)

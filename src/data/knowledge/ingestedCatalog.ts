@@ -35,14 +35,15 @@ interface IngestedMeta {
  * Local-only additions (git-ignored *.local.json): real media whose rights are not confirmed, for testing
  * on this machine. They are never committed, and unit tests (mode "test") ignore them for determinism.
  */
-const localFiles = import.meta.env.MODE === 'test' ? {} : import.meta.glob<unknown>('./*.local.json', { eager: true, import: 'default' })
+const localFiles = import.meta.env.DEV && import.meta.env.MODE === 'local-media-review'
+  ? import.meta.glob<unknown>('./*.local.json', { eager: true, import: 'default' }) : {}
 const localCatalog = (localFiles['./catalog.local.json'] as IngestedMeta[] | undefined) ?? []
 type SegmentBounds = Record<string, { id: string; startMs: number; endMs: number }[]>
 const localSegments = (localFiles['./segments.local.json'] as SegmentBounds | undefined) ?? {}
 const segmentBounds: SegmentBounds = { ...(topicSegments as SegmentBounds), ...localSegments }
 const localChapters = (localFiles['./chapters.local.json'] as Record<string, { title: Bilingual; hint: string; method: string }> | undefined) ?? {}
 
-const metas = localCatalog.length ? localCatalog : (ingested as unknown as IngestedMeta[])
+const metas = [...new Map([...ingested as IngestedMeta[], ...localCatalog].map((entry) => [entry.contentId, entry])).values()]
 const PART_MS = 5 * 60_000
 
 /**

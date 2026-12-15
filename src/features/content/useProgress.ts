@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { usePlayer } from '@/features/player/playerStore'
-import { listeningRepository } from '@/services/repositories/listeningRepository'
+import { audioEngine } from '@/features/player/audioEngine'
+import { usePreferences } from '@/stores/preferencesStore'
 import type { PlaybackProgress } from '@/types/listening'
 
 /**
@@ -10,13 +11,14 @@ import type { PlaybackProgress } from '@/types/listening'
  */
 export function useProgressSnapshot() {
   const revision = usePlayer((s) => s.progressRevision)
+  const consent = usePreferences((s) => s.listeningHistory)
   const writeFailed = usePlayer((s) => s.progressUnavailable)
   const [progress, setProgress] = useState<PlaybackProgress[] | undefined>(undefined)
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     let cancelled = false
-    listeningRepository
+    audioEngine
       .listProgress()
       .then((list) => {
         if (cancelled) return
@@ -27,6 +29,6 @@ export function useProgressSnapshot() {
     return () => {
       cancelled = true
     }
-  }, [revision, attempt])
+  }, [revision, attempt, consent])
   return { progress, failed: failed || writeFailed, retryRead: failed ? () => setAttempt((count) => count + 1) : undefined }
 }
