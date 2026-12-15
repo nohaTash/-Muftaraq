@@ -1,5 +1,7 @@
 # APP-03 Interactive Player and SM-02 Branching
 
+[Branching Engine V2](BRANCHING_V2.md) is the current architecture. The implementation and results below describe the original Noha phase and are retained for comparison.
+
 The local player implements UF-03 through UF-06 on the existing `/app/player` route. `audioEngine.ts` owns one HTML Audio element for the full player, the Mini Player and independent exploration. Zustand exposes playback and branching state to React. The pure `branchingEngine.ts` validates authored data and calculates transitions. Repositories own IndexedDB access.
 
 ## Authored content

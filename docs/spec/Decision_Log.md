@@ -1,5 +1,13 @@
 # Decision log — V1.0 Provisional
 
+## Branching V2 implementation decisions · 2026-12-16
+
+- The team approved same-content return, cross-content return, divergent paths and independent deferred exploration. The existing BranchGraph owns all four. Each branch clip resolves to an explicit versioned asset. Older same-recording clips can inherit a source identity from their owning version.
+- A grouped legacy DeepDive becomes a divergent decision when its authored origin and target metadata can be validated. Its destination end is the cataloged media duration. Production publication of new material still requires rights and editorial approval under AUD-08.
+- The session history preference defaults to off. The existing session-level remember option remains explicit. Deferred progress and saved notes are explicit local records. Schema v6 preserves legacy rows and adds ordered learning events. Retention, deletion, account consent and concurrent-tab authority remain open under AUD-10.
+- The summary separates visited media, wall time, unique ranges and endpoint completion. Unapproved transcripts supply no new source-backed claims in the session summary. AUD-05 remains open for other editorial thresholds and mastery is outside listening evidence.
+- AUD-12 retains forward-play encounters, first-valid resolution, suspended restored timers, and manual pause. A validated graph cannot nest decisions in branch clips. Unavailable destinations require explicit recovery.
+
 Approved baseline: batches 1–6; option B export from available specifications. Design values and demo parameters approved as prototype defaults, not production evidence.
 
 Open / TBD:

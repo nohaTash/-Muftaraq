@@ -1,5 +1,11 @@
 # MUFTARAQ — Project Progress
 
+## Unified Branching V2 · 2026-12-16
+
+The development branch extends the existing player and BranchGraph for same-recording and cross-recording return paths, divergent paths, and independent deferred exploration. It adds versioned media coordinates, ordered session evidence and consent-aware persistence. Home and My Knowledge show actual visits. Personal Summary reports the full session's played ranges, including branches, with source approval separated from playback evidence. The historical audit remains in Noha's original local working directory. The three local-review videos and axis-14 acceptance remain outstanding.
+
+[Architecture and commands](BRANCHING_V2.md) · [Test results](audit/BRANCHING_V2_TEST_RESULTS.md)
+
 > Continuity file. Read this first in any new session, then `docs/spec/README_AI.md`.
 > Last updated 2026-12-14 · APP-03 and SM-02 run with a real-audio editorial preview. The published recording remains available in Free Listening.
 
