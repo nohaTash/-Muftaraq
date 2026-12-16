@@ -7,10 +7,11 @@ import { QuickLanguageToggle, QuickThemeToggle } from '@/components/preferences/
 import { ButtonLink } from '@/components/ui/Button'
 import { IconButton } from '@/components/ui/IconButton'
 import { useT } from '@/hooks/useT'
-import { studioNav } from '@/routes/navigation'
+import { tabPath } from './studioDestinations'
 import { DEFAULT_WORKSPACE_ID, paths } from '@/routes/paths'
 import { usePreferences } from '@/stores/preferencesStore'
 import { cn } from '@/utils/cn'
+import './studio.css'
 import { StudioDrawer } from './StudioDrawer'
 import { StudioSidebar } from './StudioSidebar'
 import { useStudioLocation } from './useStudioLocation'
@@ -24,7 +25,7 @@ export function StudioShell() {
   const locale = usePreferences((s) => s.locale)
   const collapsed = usePreferences((s) => s.studioSidebarCollapsed)
   const toggleSidebar = usePreferences((s) => s.toggleStudioSidebar)
-  const { workspaceId, workspace, section } = useStudioLocation()
+  const { workspaceId, workspace, destination, activeTab } = useStudioLocation()
   const [drawerOpen, setDrawerOpen] = useState(false)
   const closeDrawer = useCallback(() => setDrawerOpen(false), [])
 
@@ -33,7 +34,7 @@ export function StudioShell() {
     audioEngine.pause('context-switch')
   }, [])
 
-  const sectionLabel = t(studioNav.find((n) => n.section === section)!.labelKey)
+  const sectionLabel = t(destination.label)
   const Separator = locale === 'ar' ? ChevronLeft : ChevronRight
 
   return (
@@ -84,16 +85,40 @@ export function StudioShell() {
             </li>
           </ol>
         </nav>
-        <span className="hidden rounded-full border border-line px-2.5 py-0.5 text-caption text-ink-muted md:inline">
-          {t('studio.demoData')}
-        </span>
+        {workspace?.demo ? (
+          <span className="hidden rounded-full border border-warning/40 bg-warning/10 px-2.5 py-0.5 text-caption text-warning-ink md:inline">
+            {t('studio.demoFictional')}
+          </span>
+        ) : null}
         <QuickLanguageToggle />
         <QuickThemeToggle />
       </header>
 
-      <main id="main" className="mx-auto max-w-[1280px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+      <main id="main" className="mx-auto max-w-[1280px] px-4 py-6 sm:px-6 lg:px-8 lg:py-5">
         {workspace ? (
-          <Outlet />
+          <>
+            {destination.tabs.length > 0 && (
+              <nav aria-label={sectionLabel} className="mb-4 flex flex-wrap gap-x-1 gap-y-1 border-b border-line">
+                {destination.tabs.map((tab) => (
+                  <Link
+                    key={tab.label}
+                    to={tabPath(workspaceId, tab)}
+                    aria-current={activeTab === tab ? 'page' : undefined}
+                    className={cn(
+                      'pressable relative flex min-h-11 items-center rounded-xs px-1 text-body',
+                      activeTab === tab ? 'font-semibold text-ink' : 'text-ink-muted hover:text-ink',
+                    )}
+                  >
+                    {t(tab.label)}
+                    {activeTab === tab && (
+                      <span aria-hidden="true" className="brand-path absolute inset-x-0 bottom-0 h-[3px] rounded-full" />
+                    )}
+                  </Link>
+                ))}
+              </nav>
+            )}
+            <Outlet />
+          </>
         ) : (
           <StateView
             headingLevel="h1"
