@@ -1,11 +1,19 @@
 import { expect, test } from '@playwright/test'
 
 test('upload, find, edit and confirm deletion of workspace media', async ({ page }) => {
-  // The media library is shared by all episodes and lives on the preparation page.
-  const openMedia = () => page.getByText('مكتبة الوسائط المشتركة', { exact: true }).click()
-  await page.goto('/studio/WS-001/production')
-  await openMedia()
-  await expect(page.getByRole('heading', { name: 'مكتبة الوسائط', exact: true })).toBeVisible()
+  // The media library is step 3 of preparing an episode, shared by every episode of the workspace.
+  const openMedia = () => page.getByText('مكتبة الوسائط', { exact: true }).first().click()
+  const prepare = async (workspace: string) => {
+    await page.goto('/studio/' + workspace + '/content')
+    await page.getByRole('button', { name: 'حلقة جديدة' }).click()
+    await page.getByRole('dialog').getByLabel('اسم المشروع').fill('حلقة ' + workspace)
+    await page.getByRole('dialog').getByLabel('الوصف').fill('وصف')
+    await page.getByRole('dialog').getByRole('button', { name: 'حفظ' }).click()
+    await expect(page).toHaveURL(/production\?episode=/)
+    await openMedia()
+  }
+  await prepare('WS-001')
+  const episode = page.url()
 
   await page.getByRole('button', { name: 'إضافة وسائط' }).first().click()
   const form = page.getByRole('dialog')
@@ -28,12 +36,11 @@ test('upload, find, edit and confirm deletion of workspace media', async ({ page
   await openMedia()
   await expect(page.getByRole('article').filter({ hasText: 'مقابلة الأرشيف' })).toBeVisible()
 
-  await page.goto('/studio/WS-002/production')
-  await openMedia()
+  await prepare('WS-002')
   await expect(page.getByText('مكتبة الوسائط فارغة')).toBeVisible()
   await expect(page.getByText('مقابلة الأرشيف')).toHaveCount(0)
 
-  await page.goto('/studio/WS-001/production')
+  await page.goto(episode)
   await openMedia()
   await page.getByRole('button', { name: 'عرض قائمة' }).click()
   await expect(page.getByRole('table')).toBeVisible()

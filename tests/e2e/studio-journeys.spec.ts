@@ -12,13 +12,12 @@ async function submit(page:Page,title:string){
   await page.reload()
   await expect(page.getByRole('heading',{name:title,exact:true})).toBeVisible()
 }
-for(const entry of ['content','overview','production']){
+for(const entry of ['content','overview']){
   test('create from '+entry,async({page})=>{
     const issues:string[]=[]
     page.on('pageerror',e=>issues.push(e.name))
     page.on('console',m=>{if(m.type()==='error')issues.push('console error')})
     await page.goto(root+entry+'?lang=ar')
-    if(entry==='production')await page.getByText('إدارة الإنتاج',{exact:true}).first().click()
     await page.getByRole('button',{name:entry==='content'?'حلقة جديدة':'مشروع إنتاج جديد'}).first().click()
     await submit(page,'اختبار '+entry)
     expect(issues).toEqual([])
@@ -82,7 +81,7 @@ test('Opportunity to brief to contributor to reference',async({page})=>{
   await expect(page.locator('main h1')).toBeVisible()
 })
 test('Failed write retains form and allows retry',async({page})=>{
-  await page.goto(root+'production?lang=ar')
+  await page.goto(root+'content?lang=ar')
   await page.getByRole('button',{name:'حلقة جديدة',exact:true}).click()
   const dialog=page.getByRole('dialog')
   await dialog.locator('[name=title]').fill('   ')
@@ -104,6 +103,7 @@ test('Failed write retains form and allows retry',async({page})=>{
   await expect(dialog.locator('[name=description]')).toHaveValue('الوصف')
   await dialog.locator('button[type=submit]').click()
   await expect(page.getByRole('heading',{name:'حلقة محفوظة'})).toBeVisible()
+  await page.goto(root+'content?lang=ar')
   await page.getByRole('button',{name:'حلقة جديدة',exact:true}).click()
   await expect(dialog.locator('[name=title]')).toHaveValue('')
   await submit(page,'حلقة ثانية')

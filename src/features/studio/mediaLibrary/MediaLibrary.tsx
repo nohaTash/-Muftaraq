@@ -12,7 +12,8 @@ import { usePreferences } from '@/stores/preferencesStore'
 import type { StudioMediaAsset, StudioMediaInput, StudioMediaType } from '@/types/studioMedia'
 import { useStudioLocation } from '@/layouts/studio/useStudioLocation'
 
-export function MediaLibrary() {
+/** compact: shown inside an episode step, whose title already names the library. */
+export function MediaLibrary({ compact = false }: { compact?: boolean } = {}) {
   const t = useT()
   const locale = usePreferences((state) => state.locale)
   const { workspaceId } = useStudioLocation()
@@ -82,8 +83,8 @@ export function MediaLibrary() {
 
 
       <section aria-labelledby="media-library-heading">
-        <div className="flex flex-col gap-4 border-b border-line pb-5 lg:flex-row lg:items-end lg:justify-between">
-          <div>
+        <div className={compact ? "flex justify-end" : "flex flex-col gap-4 border-b border-line pb-5 lg:flex-row lg:items-end lg:justify-between"}>
+          <div className={compact ? "sr-only" : undefined}>
             <h2 id="media-library-heading" className="text-h3 font-semibold text-ink">{t('studio.media.libraryTitle')}</h2>
             <p className="mt-1 max-w-prose text-small text-ink-muted">{t('studio.media.storageHint')}</p>
           </div>

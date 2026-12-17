@@ -1,9 +1,17 @@
-import { expect,test } from '@playwright/test'
+import { expect,test,type Page } from '@playwright/test'
+
+async function newEpisode(page:Page,title:string){
+  const dialog=page.getByRole('dialog')
+  await dialog.locator('[name=title]').fill(title)
+  await dialog.locator('[name=description]').fill('-')
+  await dialog.locator('button[type=submit]').click()
+  await expect(page).toHaveURL(/production\?episode=/)
+}
 
 test('Arabic episode research, real offline network and saved reference',async({page})=>{
   await page.goto('http://127.0.0.1:5173/studio/WS-DEMO/content?lang=ar')
-  await page.getByRole('button',{name:/^الماراثون الأول/}).click()
-  await page.getByRole('button',{name:'ابدأ حلقة متابعة منها'}).click()
+  await page.getByRole('button',{name:'حلقة جديدة',exact:true}).click()
+  await newEpisode(page,'حلقة بحث')
   await expect(page.locator('[data-paper]')).toHaveCount(21)
   await page.locator('[data-paper]').nth(2).click()
   await page.getByRole('button',{name:/قائمة ·/}).click()
@@ -16,8 +24,8 @@ test('Arabic episode research, real offline network and saved reference',async({
 })
 test('local publication requires timecodes, rights and explicit approval',async({page})=>{
   await page.goto('http://127.0.0.1:5173/studio/WS-DEMO/content?lang=en')
-  await page.getByRole('button',{name:/^The first marathon/}).click()
-  await page.getByRole('button',{name:'Start a follow-up episode from it'}).click()
+  await page.getByRole('button',{name:'New episode',exact:true}).click()
+  await newEpisode(page,'Publication test')
   await page.getByLabel('Objective',{exact:true}).fill('Validate a local recording')
   await page.getByText(/Brief, evidence and questions/).click()
   await page.getByLabel('Episode brief',{exact:true}).fill('Review draft')
