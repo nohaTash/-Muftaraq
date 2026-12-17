@@ -6,7 +6,7 @@ import { seedWorkspaces, type Workspace } from '@/data/seed/workspaces'
 import { useDismiss } from '@/hooks/useDismiss'
 import { useT } from '@/hooks/useT'
 import { usePreferences } from '@/stores/preferencesStore'
-import { paths } from '@/routes/paths'
+import { tabPath } from './studioDestinations'
 import { cn } from '@/utils/cn'
 import { useStudioLocation } from './useStudioLocation'
 
@@ -33,7 +33,7 @@ function WorkspaceInitial({ workspace }: { workspace: Workspace }) {
 export function WorkspaceSwitcher({ compact }: { compact: boolean }) {
   const t = useT()
   const locale = usePreferences((s) => s.locale)
-  const { workspace, section } = useStudioLocation()
+  const { workspace, destination, activeTab } = useStudioLocation()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   const reduceMotion = useReducedMotion()
@@ -86,7 +86,7 @@ export function WorkspaceSwitcher({ compact }: { compact: boolean }) {
                 return (
                   <li key={ws.id}>
                     <Link
-                      to={paths.studio.section(ws.id, section)}
+                      to={tabPath(ws.id, activeTab ?? destination)}
                       onClick={close}
                       aria-current={current ? 'true' : undefined}
                       className="flex items-center gap-3 rounded-sm p-1.5 hover:bg-elevated"
@@ -98,6 +98,11 @@ export function WorkspaceSwitcher({ compact }: { compact: boolean }) {
                           {t(`studio.workspaceType.${ws.type}`)}
                         </span>
                       </span>
+                      {ws.demo ? (
+                        <span className="rounded-full bg-warning/12 px-2 py-0.5 text-caption text-warning-ink">
+                          {t('studio.demoFictional')}
+                        </span>
+                      ) : null}
                       {current ? <Check className="size-4 text-accent-ink" aria-hidden="true" /> : null}
                     </Link>
                   </li>

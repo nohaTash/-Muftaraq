@@ -7,10 +7,11 @@ import { QuickLanguageToggle, QuickThemeToggle } from '@/components/preferences/
 import { ButtonLink } from '@/components/ui/Button'
 import { IconButton } from '@/components/ui/IconButton'
 import { useT } from '@/hooks/useT'
-import { studioNav } from '@/routes/navigation'
+import { tabPath } from './studioDestinations'
 import { DEFAULT_WORKSPACE_ID, paths } from '@/routes/paths'
 import { usePreferences } from '@/stores/preferencesStore'
 import { cn } from '@/utils/cn'
+import './studio.css'
 import { StudioDrawer } from './StudioDrawer'
 import { StudioSidebar } from './StudioSidebar'
 import { useStudioLocation } from './useStudioLocation'
@@ -24,7 +25,7 @@ export function StudioShell() {
   const locale = usePreferences((s) => s.locale)
   const collapsed = usePreferences((s) => s.studioSidebarCollapsed)
   const toggleSidebar = usePreferences((s) => s.toggleStudioSidebar)
-  const { workspaceId, workspace, section } = useStudioLocation()
+  const { workspaceId, workspace, destination, activeTab } = useStudioLocation()
   const [drawerOpen, setDrawerOpen] = useState(false)
   const closeDrawer = useCallback(() => setDrawerOpen(false), [])
 
@@ -33,7 +34,7 @@ export function StudioShell() {
     audioEngine.pause('context-switch')
   }, [])
 
-  const sectionLabel = t(studioNav.find((n) => n.section === section)!.labelKey)
+  const sectionLabel = t(destination.label)
   const Separator = locale === 'ar' ? ChevronLeft : ChevronRight
 
   return (
@@ -84,16 +85,64 @@ export function StudioShell() {
             </li>
           </ol>
         </nav>
-        <span className="hidden rounded-full border border-line px-2.5 py-0.5 text-caption text-ink-muted md:inline">
-          {t('studio.demoData')}
-        </span>
+        {workspace?.demo ? (
+          <span className="hidden rounded-full border border-warning/40 bg-warning/10 px-2.5 py-0.5 text-caption text-warning-ink md:inline">
+            {t('studio.demoFictional')}
+          </span>
+        ) : null}
         <QuickLanguageToggle />
         <QuickThemeToggle />
       </header>
 
-      <main id="main" className="mx-auto max-w-[1280px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+      <main id="main" className="mx-auto max-w-[1280px] px-4 py-6 sm:px-6 lg:px-8 lg:py-5">
         {workspace ? (
-          <Outlet />
+          <>
+            {destination.tabs.length > 0 && (
+              // The section's tabs as a path: numbered stops on one brand line, each with its purpose.
+              <nav aria-label={sectionLabel} className="-mx-1 mb-5 overflow-x-auto px-1 pb-1">
+                <ol className="relative flex min-w-max gap-2">
+                  <span aria-hidden="true" className="brand-path absolute inset-x-6 top-[22px] h-0.5 rounded-full opacity-40" />
+                  {destination.tabs.map((tab, i) => {
+                    const current = activeTab === tab
+                    // Episode preparation is reached by choosing an episode in the library, not from this strip.
+                    const locked = tab.section === 'production' && !current
+                    const Stop = locked ? 'div' : Link
+                    return (
+                      <li key={tab.label} className="relative min-w-44 flex-1">
+                        <Stop
+                          to={tabPath(workspaceId, tab)}
+                          aria-current={current ? 'page' : undefined}
+                          aria-disabled={locked || undefined}
+                          aria-label={t(tab.label)}
+                          className={cn(
+                            'group flex h-full items-start gap-3 rounded-md border px-3 py-2.5 transition-colors',
+                            current ? 'studio-step-current border-transparent shadow-sm' : locked ? 'cursor-default border-dashed border-line bg-surface/60' : 'pressable border-line bg-surface hover:border-line-strong',
+                          )}
+                        >
+                          <span
+                            aria-hidden="true"
+                            className={cn(
+                              'flex size-6 shrink-0 items-center justify-center rounded-full text-caption font-semibold tabular-nums',
+                              current ? 'brand-path text-white' : 'border border-line bg-canvas text-ink-muted group-hover:text-ink',
+                            )}
+                          >
+                            {i + 1}
+                          </span>
+                          <span aria-hidden="true" className="min-w-0">
+                            <span className={cn('block text-body leading-snug', current ? 'font-semibold text-ink' : 'text-ink-muted group-hover:text-ink')}>
+                              {t(tab.label)}
+                            </span>
+                            <span className="mt-0.5 block text-caption text-ink-muted">{t(locked ? 'studio.tabHint.preparationLocked' : tab.hint)}</span>
+                          </span>
+                        </Stop>
+                      </li>
+                    )
+                  })}
+                </ol>
+              </nav>
+            )}
+            <Outlet />
+          </>
         ) : (
           <StateView
             headingLevel="h1"

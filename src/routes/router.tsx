@@ -27,6 +27,8 @@ export const routes: RouteObject[] = [
     hydrateFallbackElement: <LoadingView />,
     errorElement: <RouteErrorPage />,
     children: [
+      { path: '/connect/join', ...page(() => import('@/features/contributors/Portal')) },
+      { path: '/connect/me', ...page(() => import('@/features/contributors/Portal')) },
       { path: paths.root, element: <Navigate to={paths.welcome} replace /> },
       { path: paths.welcome, ...page(() => import('@/pages/auth/WelcomePage')) },
 
@@ -54,6 +56,10 @@ export const routes: RouteObject[] = [
           { index: true, element: <Navigate to="overview" replace /> },
           { path: 'overview', ...page(() => import('@/pages/studio/StudioOverviewPage')) },
           { path: 'content', ...page(() => import('@/pages/studio/StudioContentPage')) },
+          { path: 'production', ...page(() => import('@/pages/studio/StudioProductionPage')) },
+          { path: 'connect', ...page(() => import('@/features/studio/connect/Connect')) },
+          { path: 'research', ...page(() => import('@/pages/studio/StudioProductionPage')) },
+          { path: 'branches', ...page(() => import('@/pages/studio/StudioProductionPage')) },
           { path: 'analytics', ...page(() => import('@/pages/studio/StudioAnalyticsPage')) },
           { path: 'opportunities', ...page(() => import('@/pages/studio/StudioOpportunitiesPage')) },
           { path: 'archive', ...page(() => import('@/pages/studio/StudioArchivePage')) },

@@ -1,6 +1,7 @@
 /// <reference types="vitest/config" />
 import { fileURLToPath, URL } from 'node:url'
 import { defineConfig } from 'vite'
+import { research } from './server/research.ts'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
@@ -8,7 +9,8 @@ export default defineConfig(({ command, mode, isPreview }) => {
   // Only the explicit local review server substitutes the catalog. Its own origin isolates listening records.
   const editorialReview = command === 'serve' && isPreview !== true && mode === 'real-audio-review'
   return {
-    plugins: [react(), tailwindcss()],
+    // research(): the Studio's local research endpoint (/api/research); keys stay in .env on the server.
+    plugins: [research(), react(), tailwindcss()],
     resolve: {
       alias: [
         ...(editorialReview ? [{

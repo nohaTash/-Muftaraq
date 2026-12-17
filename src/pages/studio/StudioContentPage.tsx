@@ -1,6 +1,3 @@
-import { ScreenScaffold } from '@/components/layout/ScreenScaffold'
+import { Episodes } from '@/features/studio/episode/Episodes'
 
-/** Content Management (ST-02). */
-export default function StudioContentPage() {
-  return <ScreenScaffold screenId="ST-02" />
-}
+export default function StudioContentPage(){return <Episodes library/>}

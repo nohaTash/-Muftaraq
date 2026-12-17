@@ -5,6 +5,7 @@ import {
   ChartLine,
   CircleUser,
   Compass,
+  GitFork,
   House,
   LayoutDashboard,
   LibraryBig,
@@ -34,14 +35,19 @@ export interface StudioNavItem {
   section: StudioSection
   labelKey: TranslationKey
   icon: LucideIcon
+  planned?: boolean
 }
 
-/** The six Studio workspace sections (spec ch.05). */
+/** Studio workspace sections: six originals plus dedicated production and authoring entries. */
 export const studioNav: StudioNavItem[] = [
   { section: 'overview', labelKey: 'nav.studio.overview', icon: LayoutDashboard },
-  { section: 'content', labelKey: 'nav.studio.content', icon: AudioLines },
-  { section: 'analytics', labelKey: 'nav.studio.analytics', icon: ChartLine },
-  { section: 'opportunities', labelKey: 'nav.studio.opportunities', icon: Lightbulb },
-  { section: 'archive', labelKey: 'nav.studio.archive', icon: Archive },
-  { section: 'settings', labelKey: 'nav.studio.settings', icon: Settings },
+  { section: 'content', labelKey: 'nav.studio.content', icon: AudioLines, planned: true },
+  { section: 'production', labelKey: 'nav.studio.production', icon: Sparkles },
+  { section: 'connect', labelKey: 'nav.studio.connect', icon: CircleUser, planned: true },
+  { section: 'research', labelKey: 'nav.studio.research', icon: Lightbulb, planned: true },
+  { section: 'branches', labelKey: 'nav.studio.branches', icon: GitFork, planned: true },
+  { section: 'analytics', labelKey: 'nav.studio.analytics', icon: ChartLine, planned: true },
+  { section: 'opportunities', labelKey: 'nav.studio.opportunities', icon: Lightbulb, planned: true },
+  { section: 'archive', labelKey: 'nav.studio.archive', icon: Archive, planned: true },
+  { section: 'settings', labelKey: 'nav.studio.settings', icon: Settings, planned: true },
 ]
