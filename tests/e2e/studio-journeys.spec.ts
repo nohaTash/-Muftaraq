@@ -12,13 +12,14 @@ async function submit(page:Page,title:string){
   await page.reload()
   await expect(page.getByRole('heading',{name:title,exact:true})).toBeVisible()
 }
-for(const entry of ['content','overview']){
+// New episodes are created in one place: the episode library.
+for(const entry of ['content']){
   test('create from '+entry,async({page})=>{
     const issues:string[]=[]
     page.on('pageerror',e=>issues.push(e.name))
     page.on('console',m=>{if(m.type()==='error')issues.push('console error')})
     await page.goto(root+entry+'?lang=ar')
-    await page.getByRole('button',{name:entry==='content'?'حلقة جديدة':'مشروع إنتاج جديد'}).first().click()
+    await page.getByRole('button',{name:'حلقة جديدة'}).first().click()
     await submit(page,'اختبار '+entry)
     expect(issues).toEqual([])
   })

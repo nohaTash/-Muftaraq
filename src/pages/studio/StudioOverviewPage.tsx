@@ -1,11 +1,10 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { Activity, CalendarClock, CircleCheck, Plus } from 'lucide-react'
+import { Activity, CalendarClock, CircleCheck } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { EpisodeRoad } from '@/features/studio/overview/EpisodeRoad'
 import { StudioMap } from '@/features/studio/overview/StudioMap'
 import { stations, type StationId } from '@/features/studio/overview/stations'
-import { ProjectFormDialog } from '@/features/studio/production/ProjectFormDialog'
 import type { ProjectPriority } from '@/types/studio'
 import { useStudioProjects } from '@/features/studio/production/useStudioProjects'
 import { useT } from '@/hooks/useT'
@@ -26,11 +25,10 @@ export default function StudioOverviewPage() {
   const locale = usePreferences((state) => state.locale)
   const { workspaceId, workspace } = useStudioLocation()
   const navigate = useNavigate()
-  const { projects, loading, error, reload, create, loadDemo } = useStudioProjects(workspaceId)
+  const { projects, loading, error, reload, loadDemo } = useStudioProjects(workspaceId)
   const [period, setPeriod] = useState<Period>('30')
   const [stationFilter, setStationFilter] = useState<StationId | null>(null)
   const [priorityFilter, setPriorityFilter] = useState<ProjectPriority | null>(null)
-  const [creating, setCreating] = useState(false)
   const [loadingDemo, setLoadingDemo] = useState(false)
 
   const dateCutoff = useMemo(() => {
@@ -122,10 +120,6 @@ export default function StudioOverviewPage() {
               <option value="all">{t('studio.production.allTime')}</option>
             </select>
           </label>
-          <Button onClick={() => setCreating(true)}>
-            <Plus aria-hidden="true" />
-            {t('studio.production.newProject')}
-          </Button>
         </div>
       </header>
 
@@ -183,10 +177,6 @@ export default function StudioOverviewPage() {
         <p>{t('studio.dashboard.dataProvenance')} {t('studio.dashboard.analyticsDisclaimer')}</p>
       </div>
 
-      <ProjectFormDialog open={creating} onClose={() => setCreating(false)} onSave={async (input) => {
-        const project = await create(input)
-        navigate(paths.studio.section(workspaceId, 'production') + '?episode=' + project.id)
-      }} />
     </div>
   )
 }
