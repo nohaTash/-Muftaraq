@@ -31,6 +31,7 @@ test.describe('Phase 01 foundation', () => {
     const mobile = info.project.name.startsWith('mobile') || isMobile
     for (const [name, title] of [
       ['مركز الرؤى', 'أداء حلقاتك'],
+      ['الأرشيف', 'الأرشيف'],
       ['مُفترق Connect', 'دليل الضيوف'],
       ['مساحة المحتوى', 'مكتبة الحلقات'],
       ['الإعدادات', 'الإعدادات والصلاحيات'],

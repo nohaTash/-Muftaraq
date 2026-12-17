@@ -51,15 +51,25 @@ it('opens both views, filters, searches and creates a linked project', async () 
   expect(await repo.list('WS-001')).toEqual([])
 })
 
-it('old gap and archive links open the matching idea', async () => {
+it('old gap links open the matching idea', async () => {
   usePreferences.setState({locale:'en'})
-  const record = rows[3].source.id
-  const router = createMemoryRouter(routes,{initialEntries:['/studio/WS-DEMO/archive?record='+record]})
+  const router = createMemoryRouter(routes,{initialEntries:['/studio/WS-DEMO/analytics?tab=gaps&gap='+rows[5].gap.id]})
   render(<RouterProvider router={router}/>)
+  expect(await screen.findByRole('heading',{level:2,name:rows[5].idea.title.en})).toBeInTheDocument()
+  expect(router.state.location.pathname).toBe('/studio/WS-DEMO/opportunities')
+})
+
+it('the archive lists every recording on its own page, linked to its idea', async () => {
+  usePreferences.setState({locale:'en'})
+  const router = createMemoryRouter(routes,{initialEntries:['/studio/WS-DEMO/archive?record='+rows[3].source.id]})
+  render(<RouterProvider router={router}/>)
+  expect(await screen.findByRole('heading',{level:1,name:'Archive'})).toBeInTheDocument()
+  expect(screen.getAllByRole('heading',{level:2})).toHaveLength(8)
+  fireEvent.change(screen.getByRole('searchbox'),{target:{value:String(rows[3].source.year)}})
+  expect(screen.getAllByRole('heading',{level:2})).toHaveLength(1)
+  fireEvent.click(screen.getByRole('link',{name:new RegExp(rows[3].idea.title.en.replace(/[?]/g,'\\?'))}))
   expect(await screen.findByRole('heading',{level:2,name:rows[3].idea.title.en})).toBeInTheDocument()
   expect(router.state.location.pathname).toBe('/studio/WS-DEMO/opportunities')
-  await router.navigate('/studio/WS-DEMO/analytics?tab=gaps&gap='+rows[5].gap.id)
-  expect(await screen.findByRole('heading',{level:2,name:rows[5].idea.title.en})).toBeInTheDocument()
 })
 
 it('prevents duplicate and cross-workspace links, preserving edits', async ()=>{

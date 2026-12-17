@@ -1,1 +1,1 @@
-export { default } from '@/features/studio/intelligence/IntelligenceHub'
+export { default } from '@/features/studio/intelligence/Archive'

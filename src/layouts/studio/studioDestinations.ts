@@ -1,4 +1,4 @@
-import { AudioLines, ChartLine, CircleUser, LayoutDashboard, Settings, type LucideIcon } from 'lucide-react'
+import { Archive, AudioLines, ChartLine, CircleUser, LayoutDashboard, Settings, type LucideIcon } from 'lucide-react'
 import type { TranslationKey } from '@/locales/types'
 import { paths, type StudioSection } from '@/routes/paths'
 
@@ -26,6 +26,7 @@ export const destinations: Destination[] = [
       { section: 'opportunities', label: 'nav.studio.opportunities', hint: 'studio.tabHint.opportunities' },
     ],
   },
+  { section: 'archive', label: 'nav.studio.archive', icon: Archive, tabs: [] },
   {
     section: 'connect', label: 'nav.studio.connect', icon: CircleUser,
     tabs: [

@@ -41,8 +41,7 @@ describe('routing', () => {
     ['/studio/WS-001/branches', 'إعداد الحلقة والبحث'],
     ['/studio/WS-002/analytics', 'أداء حلقاتك'],
     ['/studio/WS-002/opportunities', 'أفكار حلقاتك القادمة'],
-    // The archive tab folded into the ideas view; its old URL still lands there.
-    ['/studio/WS-001/archive', 'أفكار حلقاتك القادمة'],
+    ['/studio/WS-001/archive', 'الأرشيف'],
     ['/studio/WS-001/settings', 'الإعدادات والصلاحيات'],
   ])('%s renders its screen', async (url, title) => {
     renderAt(url)

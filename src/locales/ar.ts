@@ -42,7 +42,7 @@ export const ar = {
   'nav.studio.branches': 'محرر التفرّعات',
   'nav.studio.analytics': 'أداء حلقاتك',
   'nav.studio.opportunities': 'أفكار حلقاتك القادمة',
-  'nav.studio.archive': 'الأرشيف الإعلامي',
+  'nav.studio.archive': 'الأرشيف',
   'nav.studio.settings': 'الإعدادات والصلاحيات',
   'nav.studio.label': 'أقسام مساحة العمل',
 

@@ -35,7 +35,7 @@ export const en: Dictionary = {
   'nav.studio.branches': 'Branch Editor',
   'nav.studio.analytics': 'Episode performance',
   'nav.studio.opportunities': 'Your next episode ideas',
-  'nav.studio.archive': 'Media Archive',
+  'nav.studio.archive': 'Archive',
   'nav.studio.settings': 'Settings & Permissions',
   'nav.studio.label': 'Workspace sections',
 

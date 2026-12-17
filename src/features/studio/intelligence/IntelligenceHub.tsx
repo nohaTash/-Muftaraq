@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { Link, Navigate, useLocation, useSearchParams } from 'react-router'
+import { Link, Navigate, useSearchParams } from 'react-router'
 import { ArrowLeft, ArrowRight, Search } from 'lucide-react'
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { DEMO_WORKSPACE_ID } from '@/data/seed/studioDemo'
@@ -18,15 +18,11 @@ import { loadDemo, rank, type Dataset, type Row } from './model'
  *  2. Your next episode ideas: each idea read as one path —
  *     why (the knowledge gap) → the idea → what the archive offers → where it forks next.
  * Gaps, ideas and archive records are one-to-one in the data, so they live on one card.
- * Old links (?tab=gaps&gap=…, /archive?record=…) open the matching idea.
+ * Old gap links (?tab=gaps&gap=…) open the matching idea. The archive has its own page.
  */
 const route = (section:'analytics'|'opportunities'|'production') => paths.studio.section(DEMO_WORKSPACE_ID,section)
 const ideaUrl = (row:Row) => route('opportunities')+'?idea='+row.idea.id
 
-/** True on the retired /archive URL (useStudioLocation folds it into the ideas tab). */
-function useArchiveUrl() {
-  return useLocation().pathname.split('/')[3]==='archive'
-}
 
 function useLanguage() {
   const locale = usePreferences(s=>s.locale)
@@ -36,11 +32,10 @@ function useLanguage() {
 export default function IntelligenceHub() {
   const {workspaceId,activeTab} = useStudioLocation()
   const [params] = useSearchParams()
-  const archiveUrl = useArchiveUrl()
   const {text} = useLanguage()
   const t = useT()
   // Retired tabs fold into the ideas view.
-  if (workspaceId !== DEMO_WORKSPACE_ID && (archiveUrl || params.get('tab')==='gaps'))
+  if (workspaceId !== DEMO_WORKSPACE_ID && params.get('tab')==='gaps')
     return <Navigate replace to={paths.studio.section(workspaceId,'opportunities')}/>
   return <div className="flex flex-col gap-4">
     <h1 className="text-h3 font-semibold">{t(activeTab!.label)}</h1>
@@ -56,15 +51,12 @@ export default function IntelligenceHub() {
 function Demo() {
   const {section} = useStudioLocation()
   const [params] = useSearchParams()
-  const archiveUrl = useArchiveUrl()
   const {locale,text} = useLanguage()
   const [data] = useState(()=>loadDemo(DEMO_WORKSPACE_ID))
   const rows = rank(data)
 
-  if (archiveUrl || params.get('tab')==='gaps') {
-    const idea = archiveUrl
-      ? data.archive.find(a=>a.id===params.get('record'))?.ideaId
-      : data.opportunities.find(o=>o.gapId===params.get('gap'))?.id
+  if (params.get('tab')==='gaps') {
+    const idea = data.opportunities.find(o=>o.gapId===params.get('gap'))?.id
     return <Navigate replace to={route('opportunities')+(idea?'?idea='+idea:'')}/>
   }
 
@@ -184,6 +176,7 @@ function IdeaPath({row,data}:{row:Row;data:Dataset}) {
       <Stop n={2} title={text('A recording from the programs archive that fits','تسجيل قديم من أرشيف البرامج يناسبها')}>
         <p className="text-ink">{text('A recording from ','تسجيل من سنة ')}<span className="tabular-nums">{row.source.year}</span>: <strong>«{row.source.title[locale]}»</strong></p>
         <p className="mt-1 text-small text-ink-muted">{text('Use it for: ','تقدرين تستخدمينه في: ')}{row.source.reuse[locale]}</p>
+        <Link to={paths.studio.section(DEMO_WORKSPACE_ID,'archive')+'?record='+row.source.id} className="mt-1 inline-block text-small font-semibold text-accent-ink hover:underline">{text('See it in the archive','شوفيه في الأرشيف')}</Link>
       </Stop>
 
       <Stop n={3} title={text('Next step: where do you start?','الخطوة الجاية: من وين تبدين؟')}>
