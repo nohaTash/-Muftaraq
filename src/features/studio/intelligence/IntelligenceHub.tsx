@@ -73,8 +73,7 @@ function Demo() {
       {text('Fictional demo · Synthetic sessions, November 1–28, 2026 · 3 programs, 12 episodes','عرض خيالي · جلسات محاكاة من 1 إلى 28 نوفمبر 2026 · 3 برامج و12 حلقة')}
     </p>
     {section==='opportunities' ? <Ideas rows={rows} data={data}/> : <>
-      <Audience data={data} locale={locale}/>
-      <NextIdeasBridge top={rows[0]!}/>
+      <Audience data={data} locale={locale} overallFooter={<NextIdeasBridge top={rows[0]!}/>}/>
     </>}
   </>
 }

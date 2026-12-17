@@ -19,7 +19,7 @@ const colors = ['var(--violet)','var(--turquoise)','var(--peach)','var(--periwin
 const field = 'block rounded-sm border border-line bg-surface p-2 text-ink'
 const mean = (values:number[]) => values.reduce((a,b)=>a+b,0)/(values.length||1)
 
-export function Audience({data,locale}:{data:Dataset;locale:Locale}) {
+export function Audience({data,locale,overallFooter}:{data:Dataset;locale:Locale;overallFooter?:ReactNode}) {
   const t = (en:string,ar:string)=> locale==='ar'?ar:en
   const [start,setStart] = useState('2026-11-01')
   const [end,setEnd] = useState('2026-11-28')
@@ -100,8 +100,9 @@ export function Audience({data,locale}:{data:Dataset;locale:Locale}) {
         </Panel>
       </div>
 
+      {/* One episode: only what belongs to it. All episodes: interests and the top list. */}
+      {selected ? <Requests data={data} locale={locale} episodeId={selected.id} start={start} end={end}/> :
       <div className="grid items-start gap-4 xl:grid-cols-2">
-        {selected ? <Requests data={data} locale={locale} episodeId={selected.id} start={start} end={end}/> :
           <Panel title={t('Audience interests','اهتمامات الجمهور')}
             description={t('Area represents sessions. Select a topic to focus the whole page on it.','المساحة تمثل عدد الجلسات. اختر موضوعًا لتركّز الصفحة كلها عليه.')}
             action={topic>=0 ? <Button size="sm" variant="secondary" onClick={()=>setTopic(-1)}>{t('Show all topics','عرض كل المواضيع')}</Button> : undefined}>
@@ -115,10 +116,11 @@ export function Audience({data,locale}:{data:Dataset;locale:Locale}) {
                   onClick={()=>setTopic(topic===i?-1:i)}>{data.topics[i][locale]} · {count}</button>)}
               </div>)}
             </div>
-          </Panel>}
-        <TopEpisodes data={data} locale={locale} topic={selected?-1:topic} days={stats.days} selected={episodeId} onPick={pick}/>
-      </div>
+          </Panel>
+        <TopEpisodes data={data} locale={locale} topic={topic} days={stats.days} onPick={pick}/>
+      </div>}
     </>}
+    {selected ? null : overallFooter}
   </>
 }
 
@@ -181,7 +183,7 @@ function Requests({data,locale,episodeId,start,end}:{data:Dataset;locale:Locale;
 }
 
 /** Which episodes people actually listen to, in the chosen period. Selecting one focuses the page on it. */
-function TopEpisodes({data,locale,topic,days,selected,onPick}:{data:Dataset;locale:Locale;topic:number;days:Map<string,number>;selected:string|null;onPick:(id:string)=>void}) {
+function TopEpisodes({data,locale,topic,days,onPick}:{data:Dataset;locale:Locale;topic:number;days:Map<string,number>;onPick:(id:string)=>void}) {
   const t = (en:string,ar:string)=> locale==='ar'?ar:en
   const ranked = data.episodes
     .filter(e=>topic<0 || e.topic===topic)
@@ -193,8 +195,8 @@ function TopEpisodes({data,locale,topic,days,selected,onPick}:{data:Dataset;loca
     description={t('Listening sessions per episode in the chosen period. Select one to see its full numbers.','جلسات الاستماع لكل حلقة في الفترة المختارة. اختر حلقة لتشوف إحصائياتها كاملة.')}>
     <ol className="grid gap-1">
       {ranked.map(({e,count},i)=><li key={e.id}>
-        <button type="button" aria-pressed={selected===e.id} onClick={()=>onPick(e.id)}
-          className="pressable grid w-full grid-cols-[1.5rem_1fr] items-start gap-x-2 rounded-sm p-2 text-start hover:bg-elevated aria-pressed:bg-accent-soft">
+        <button type="button" onClick={()=>onPick(e.id)}
+          className="pressable grid w-full grid-cols-[1.5rem_1fr] items-start gap-x-2 rounded-sm p-2 text-start hover:bg-elevated">
           <span className="pt-0.5 text-caption font-semibold text-ink-muted tabular-nums">{i+1}</span>
           <span className="min-w-0">
             <span className="flex items-baseline justify-between gap-3">
