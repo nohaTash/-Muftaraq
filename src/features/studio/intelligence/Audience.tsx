@@ -55,24 +55,51 @@ export function Audience({data,locale}:{data:Dataset;locale:Locale}) {
           </div>)}
         </Panel>
       </div>
-      <Panel title={t('Audience interests','اهتمامات الجمهور')} description={t('Area represents sessions. Select a tile to filter.','المساحة تمثل عدد الجلسات. اختر مساحة للتصفية.')}>
-        <div className="flex h-60 gap-1">
-          {groups.map(group=><div key={group[0].i} className="flex min-w-0 flex-col gap-1" style={{flex:group.reduce((n,x)=>n+x.count,0)}}>
-            {group.map(({count,i})=><button key={i} className="min-h-0 overflow-auto rounded-sm px-2 font-semibold hover:underline"
-              style={{flex:count,background:'color-mix(in srgb, '+colors[i]+' 32%, var(--mf-surface))'}}
-              onClick={()=>setTopic(topic===i?-1:i)}>{data.topics[i][locale]} · {count}</button>)}
-          </div>)}
-        </div>
-      </Panel>
-      <Panel title={t('Programs and episodes','البرامج والحلقات')}>
-        <div className="grid gap-4 md:grid-cols-3">{data.programs.map(program=><div key={program.id}>
-          <h3 className="mb-2 font-semibold">{program.name[locale]}</h3>
-          {data.episodes.filter(e=>e.programId===program.id && (topic<0||topic===e.topic)).map(e=>
-            <button key={e.id} className="flex w-full justify-between gap-2 py-1 text-start text-small hover:underline" onClick={()=>setTopic(e.topic)}>
-              {e.title[locale]}<strong>{data.sessions.filter(s=>s.episodeId===e.id && stats.days.has(s.date)).length}</strong>
-            </button>)}
-        </div>)}</div>
-      </Panel>
+      <div className="grid items-start gap-4 xl:grid-cols-2">
+        <Panel title={t('Audience interests','اهتمامات الجمهور')}
+          description={t('Area represents sessions. Select a topic to focus the whole page on it.','المساحة تمثل عدد الجلسات. اختر موضوعًا لتركّز الصفحة كلها عليه.')}
+          action={topic>=0 ? <Button size="sm" variant="secondary" onClick={()=>setTopic(-1)}>{t('Show all topics','عرض كل المواضيع')}</Button> : undefined}>
+          {topic>=0 ? <p className="mb-3 text-small text-ink-muted" aria-live="polite">
+            {t('Showing only: ','تعرض الآن فقط: ')}<strong className="text-ink">{data.topics[topic][locale]}</strong>
+          </p> : null}
+          <div className="flex h-60 gap-1">
+            {groups.map(group=><div key={group[0].i} className="flex min-w-0 flex-col gap-1" style={{flex:group.reduce((n,x)=>n+x.count,0)}}>
+              {group.map(({count,i})=><button key={i} aria-pressed={topic===i} className="min-h-0 overflow-auto rounded-sm px-2 font-semibold hover:underline"
+                style={{flex:count,background:'color-mix(in srgb, '+colors[i]+' 32%, var(--mf-surface))'}}
+                onClick={()=>setTopic(topic===i?-1:i)}>{data.topics[i][locale]} · {count}</button>)}
+            </div>)}
+          </div>
+        </Panel>
+        <TopEpisodes data={data} locale={locale} topic={topic} days={stats.days}/>
+      </div>
     </>}
   </>
+}
+/** Which episodes people actually listen to, in the chosen period and topic. Read-only. */
+function TopEpisodes({data,locale,topic,days}:{data:Dataset;locale:Locale;topic:number;days:Map<string,number>}) {
+  const t = (en:string,ar:string)=> locale==='ar'?ar:en
+  const ranked = data.episodes
+    .filter(e=>topic<0 || e.topic===topic)
+    .map(e=>({e,count:data.sessions.filter(s=>s.episodeId===e.id && days.has(s.date)).length}))
+    .sort((a,b)=>b.count-a.count)
+    .slice(0,5)
+  const max = Math.max(...ranked.map(r=>r.count),1)
+  return <Panel title={t('Most listened episodes','حلقاتك الأكثر استماعًا')}
+    description={t('Listening sessions per episode in the chosen period.','عدد جلسات الاستماع لكل حلقة في الفترة المختارة.')}>
+    <ol className="grid gap-3">
+      {ranked.map(({e,count},i)=><li key={e.id} className="grid grid-cols-[1.5rem_1fr] items-start gap-x-2">
+        <span className="pt-0.5 text-caption font-semibold text-ink-muted tabular-nums">{i+1}</span>
+        <div className="min-w-0">
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="truncate text-small font-semibold text-ink">{e.title[locale]}</span>
+            <span className="shrink-0 text-small tabular-nums"><strong>{count}</strong> <span className="text-caption text-ink-muted">{t('sessions','جلسة')}</span></span>
+          </div>
+          <p className="text-caption text-ink-muted">{data.programs.find(p=>p.id===e.programId)?.name[locale]} · {data.topics[e.topic][locale]}</p>
+          <span aria-hidden="true" className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-elevated">
+            <span className="brand-path block h-full rounded-full" style={{width:100*count/max+'%'}}/>
+          </span>
+        </div>
+      </li>)}
+    </ol>
+  </Panel>
 }
