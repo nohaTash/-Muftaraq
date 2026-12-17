@@ -68,7 +68,7 @@ export function MuftaraqAIChat({ workspace, open, onClose }: { workspace: string
             <Sparkles className="size-5" />
           </span>
           <div className="min-w-0 flex-1">
-            <h2 id="muftaraq-ai-title" className="text-h4 font-semibold">{t('Muftaraq AI', 'مفترق AI')}</h2>
+            <h2 id="muftaraq-ai-title" className="text-h4 font-semibold">{t('Muftaraq AI', 'مُفترق AI')}</h2>
             <p className="text-small text-ink-muted">{t('Helps you find your next episode, from what your listeners ask for.', 'يساعدك تلقين حلقتك الجاية، من اللي يطلبه مستمعينك.')}</p>
           </div>
           <Button variant="ghost" size="sm" aria-label={t('Close', 'إغلاق')} onClick={onClose}>
@@ -97,7 +97,7 @@ export function MuftaraqAIChat({ workspace, open, onClose }: { workspace: string
           {status === 'thinking' && <p role="status" className="text-small text-ink-muted">{t('Thinking…', 'يفكّر…')}</p>}
           {status === 'notConnected' && (
             <p role="status" className="rounded-md border border-dashed border-line-strong p-3 text-small text-ink-muted">
-              {t('Muftaraq AI is not connected yet. It will answer here once it is.', 'مفترق AI ما انربط للحين، وبيرد عليك هنا أول ما ينربط.')}
+              {t('Muftaraq AI is not connected yet. It will answer here once it is.', 'مُفترق AI ما انربط للحين، وبيرد عليك هنا أول ما ينربط.')}
             </p>
           )}
           {status === 'failed' && (

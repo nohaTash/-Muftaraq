@@ -76,7 +76,7 @@ test('Opportunity to brief to contributor to reference',async({page})=>{
   await go('الدعوات')
   await expect(page.getByText('اختر أول ضيف')).toBeVisible()
   await go('مساحة المحتوى')
-  await page.getByRole('button',{name:'مفترق AI'}).click()
+  await page.getByRole('button',{name:'مُفترق AI'}).click()
   await go('ابحثي في المصادر بنفسك')
   await expect(page.getByLabel('عبارة البحث')).toBeVisible()
   await go('الإعدادات')

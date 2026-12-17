@@ -103,7 +103,7 @@ function Index({w,library}:{w:string;library:boolean}){
     <header className="flex flex-wrap items-center gap-3">
       <h1 className="me-auto text-h3 font-semibold">{tr(library?'nav.studio.library':'nav.studio.preparation')}</h1>
       {library&&<>
-        <Button variant="secondary" onClick={()=>showAI(true)}><Sparkles aria-hidden="true"/>{t('Muftaraq AI','مفترق AI')}</Button>
+        <Button variant="secondary" onClick={()=>showAI(true)}><Sparkles aria-hidden="true"/>{t('Muftaraq AI','مُفترق AI')}</Button>
         <Button onClick={begin}>{t('New episode','حلقة جديدة')}</Button>
       </>}
     </header>

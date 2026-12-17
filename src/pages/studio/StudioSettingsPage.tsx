@@ -103,7 +103,7 @@ export default function StudioSettingsPage() {
           </p>
         </Card>
 
-        <Card icon={<Sparkles />} title={t('Muftaraq AI', 'مفترق AI')}>
+        <Card icon={<Sparkles />} title={t('Muftaraq AI', 'مُفترق AI')}>
           <p className="flex items-center gap-2 text-body" role="status">
             <span aria-hidden="true" className={'size-2.5 rounded-full ' + (ai ? 'bg-success' : ai === false ? 'bg-line-strong' : 'bg-elevated')} />
             {ai === null ? t('Checking…', 'جارٍ التحقق…') : ai ? t('Connected', 'مربوط') : t('Not connected yet', 'ما انربط للحين')}
