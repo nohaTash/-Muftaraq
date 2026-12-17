@@ -2,7 +2,6 @@ import { Logo } from '@/components/brand/Logo'
 import { QuickLanguageToggle, QuickThemeToggle } from '@/components/preferences/PreferenceControls'
 import { ForkChooser } from '@/features/hub/ForkChooser'
 import { ForWhom } from '@/features/hub/ForWhom'
-import { HeroPath } from '@/features/hub/HeroPath'
 import { HowItWorks } from '@/features/hub/HowItWorks'
 import { PlatformsOverview } from '@/features/hub/PlatformsOverview'
 import { useT } from '@/hooks/useT'
@@ -24,16 +23,13 @@ export default function WelcomePage() {
 
         <main id="main">
           <section className="pt-6 pb-16 sm:pt-10 sm:pb-24">
-            {/* Headline beside an illustration of the idea: one episode forking into knowledge paths. */}
-            <div className="grid items-center gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-              <div>
-                <Logo variant="wordmark" className="h-20 sm:h-28" />
-                <h1 className="mt-10 max-w-[20ch] text-h1 text-ink sm:mt-14 sm:text-display text-balance">
-                  {t('welcome.headline')}
-                </h1>
-                <p className="mt-5 max-w-[56ch] text-body-lg text-ink-muted text-pretty">{t('welcome.body')}</p>
-              </div>
-              <HeroPath />
+            {/* The headline spreads across the page, centred under the logo. */}
+            <div className="flex flex-col items-center text-center">
+              <Logo variant="wordmark" className="h-20 sm:h-28" />
+              <h1 className="mt-10 max-w-[32ch] text-h1 text-ink sm:mt-12 sm:text-display text-balance">
+                {t('welcome.headline')}
+              </h1>
+              <p className="mt-5 max-w-[64ch] text-body-lg text-ink-muted text-pretty">{t('welcome.body')}</p>
             </div>
 
             <div className="mt-10 sm:mt-12">

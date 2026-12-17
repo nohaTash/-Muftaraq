@@ -1,19 +1,14 @@
-import { ArrowLeft, ArrowRight, Building2, Check, Headphones } from 'lucide-react'
-import { ButtonLink } from '@/components/ui/Button'
+import { Building2, Check, Headphones } from 'lucide-react'
 import { useT } from '@/hooks/useT'
 import type { TranslationKey } from '@/locales/types'
-import { DEFAULT_WORKSPACE_ID, paths } from '@/routes/paths'
-import { usePreferences } from '@/stores/preferencesStore'
 import { cn } from '@/utils/cn'
 
-/** What each platform gives you, in three points, with a way in. */
+/** What each platform gives you, in three points. The way in is the fork at the top of the page. */
 export function PlatformsOverview() {
   const t = useT()
-  const rtl = usePreferences((s) => s.locale) === 'ar'
-  const Arrow = rtl ? ArrowLeft : ArrowRight
   const columns = [
-    { key: 'app', icon: Headphones, title: t('brand.app'), body: t('welcome.platforms.app.body'), cta: t('welcome.platforms.app.cta'), to: paths.app.home, tone: 'text-brand-rose', bar: 'bg-brand-rose' },
-    { key: 'studio', icon: Building2, title: t('brand.studio'), body: t('welcome.platforms.studio.body'), cta: t('welcome.platforms.studio.cta'), to: paths.studio.section(DEFAULT_WORKSPACE_ID, 'overview'), tone: 'text-brand-blue', bar: 'bg-brand-blue' },
+    { key: 'app', icon: Headphones, title: t('brand.app'), body: t('welcome.platforms.app.body'), tone: 'text-brand-rose', bar: 'bg-brand-rose' },
+    { key: 'studio', icon: Building2, title: t('brand.studio'), body: t('welcome.platforms.studio.body'), tone: 'text-brand-blue', bar: 'bg-brand-blue' },
   ] as const
   return (
     <section aria-labelledby="platforms-title" className="border-t border-line pt-12">
@@ -43,10 +38,6 @@ export function PlatformsOverview() {
                   </li>
                 ))}
               </ul>
-              <ButtonLink to={c.to} className="group mt-auto w-fit">
-                {c.cta}
-                <Arrow aria-hidden="true" />
-              </ButtonLink>
             </article>
           )
         })}
