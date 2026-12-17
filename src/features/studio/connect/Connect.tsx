@@ -240,7 +240,7 @@ function DirectoryView({workspace,initialTopic,idea}:{workspace:string;initialTo
         <h3 className="border-t border-line pt-3 font-semibold">{t('Episode projects','مشاريع الحلقات')}</h3>
         {data.links.filter(l=>l.guest===id).map(l=><p key={l.project} className="text-small">{t('Linked','مرتبط')} · {projects.find(p=>p.id===l.project)?.title}</p>)}
         {loading ? <p>{translate('state.loading')}</p> : error ? <Button onClick={()=>void reload()}>{t('Retry loading projects','إعادة تحميل المشاريع')}</Button> :
-          !projects.length ? <ButtonLink to={production}>{t('Create an episode in Episode Preparation','أنشئ مشروعًا في إعداد الحلقة')}</ButtonLink> : <>
+          !projects.length ? <ButtonLink to={paths.studio.section(workspace,'content')+'?new=1'}>{t('Create an episode in the library','أنشئ حلقة في مكتبة الحلقات')}</ButtonLink> : <>
           <label>{t('Select an episode','اختر حلقة')}
             <select className={field} value={project} onChange={e=>{setProject(e.target.value);setMessage('')}}>
               <option value="">{t('Choose a project','اختر مشروعًا')}</option>

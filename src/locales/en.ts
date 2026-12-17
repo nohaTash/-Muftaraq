@@ -184,6 +184,7 @@ export const en: Dictionary = {
   'studio.tabHint.invitations': 'Invitations and replies',
   'studio.tabHint.library': 'All your episodes in one place',
   'studio.tabHint.preparation': 'Brief, research and sources',
+  'studio.tabHint.preparationLocked': 'Opens when you pick an episode in the library',
   // Studio home: the welcome map and the episode road
   'studio.home.welcome': 'Welcome to MUFTARAQ Studio',
   'studio.home.lead': 'From here your episode’s path forks into three stops: discover what your audience needs, meet your guest, then prepare your episode. Start from whichever stop suits you.',

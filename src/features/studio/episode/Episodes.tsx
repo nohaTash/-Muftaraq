@@ -67,8 +67,8 @@ function Index({w,library}:{w:string;library:boolean}){
   },[media.reload])
   const [preview,show]=useState<Blob>()
   const [asset,select]=useState('')
-  const selected=params.has('episode')?projects.find(p=>p.id===params.get('episode')):projects[0]
-  const researching=!library&&(params.get('topic')==='new'||!projects.length)
+  const selected=projects.find(p=>p.id===params.get('episode'))
+  const researching=!library&&params.get('topic')==='new'
   const open=(id:string)=>base(w)+'?episode='+encodeURIComponent(id)
   const save=async(input:CreateStudioProject)=>{
     const from=asset?media.assets.find(a=>a.id===asset):null
@@ -100,9 +100,6 @@ function Index({w,library}:{w:string;library:boolean}){
   return <div className="grid min-w-0 gap-4">
     <header className="flex flex-wrap items-center gap-3">
       <h1 className="me-auto text-h3 font-semibold">{tr(library?'nav.studio.library':'nav.studio.preparation')}</h1>
-      {!library&&projects.length>0&&<select className={field+' max-w-64'} aria-label={t('Episode','الحلقة')} value={researching?'':selected?.id??''} onChange={e=>navigate(open(e.target.value))}>
-        {(researching||!selected)&&<option value="" disabled>{t('Choose an episode','اختر حلقة')}</option>}
-        {projects.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}</select>}
       {library&&<>
         <ButtonLink variant="secondary" to={paths.studio.section(w,'research')+'?topic=new'}>{t('New research topic','موضوع بحث جديد')}</ButtonLink>
         <Button onClick={begin}>{t('New episode','حلقة جديدة')}</Button>
@@ -166,7 +163,11 @@ function Index({w,library}:{w:string;library:boolean}){
         <Button onClick={begin}>{t('Create episode with references','إنشاء حلقة بالمراجع')} · {scratch.sources.length}</Button>
       </>}
     </section>:selected?<Detail key={selected.id} p={selected} assets={media.assets} reload={media.reload} edit={()=>edit(selected)}/>:
-      <ButtonLink to={paths.studio.section(w,'content')} variant="secondary">{t('Choose an episode from the library','اختر حلقة من المكتبة')}</ButtonLink>}
+      <div className="grid justify-items-center gap-3 rounded-md border border-dashed border-line-strong p-8 text-center">
+        <p className="font-semibold">{t('Which episode do you want to work on?','أي حلقة تبين تشتغلين عليها؟')}</p>
+        <p className="max-w-prose text-small text-ink-muted">{t('Pick it in the episode library and press "Continue preparing".','اختريها من مكتبة الحلقات واضغطي «كمّل التجهيز».')}</p>
+        <ButtonLink to={paths.studio.section(w,'content')}>{t('Go to the episode library','روح لمكتبة الحلقات')}</ButtonLink>
+      </div>}
     <ProjectFormDialog open={dialog!==undefined} project={dialog??undefined} onClose={()=>edit(undefined)} onSave={save}/>
   </div>
 }

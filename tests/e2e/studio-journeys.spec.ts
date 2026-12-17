@@ -75,7 +75,7 @@ test('Opportunity to brief to contributor to reference',async({page})=>{
   await go('الدعوات')
   await expect(page.getByText('اختر أول ضيف')).toBeVisible()
   await go('مساحة المحتوى')
-  await go('إعداد الحلقة والبحث')
+  await go('موضوع بحث جديد')
   await expect(page.getByLabel('عبارة البحث')).toBeVisible()
   await go('الإعدادات')
   await expect(page.locator('main h1')).toBeVisible()

@@ -198,6 +198,7 @@ export const ar = {
   'studio.tabHint.invitations': 'الدعوات وردودها',
   'studio.tabHint.library': 'كل حلقاتك في مكان واحد',
   'studio.tabHint.preparation': 'الموجز والبحث والمراجع',
+  'studio.tabHint.preparationLocked': 'تفتح لما تختار حلقة من المكتبة',
   // Studio home: the welcome map and the episode road
   'studio.home.welcome': 'أهلًا في استوديو مُفترق',
   'studio.home.lead': 'من هنا يتفرّع طريق حلقتك إلى ثلاث محطات: تكتشف ما يحتاجه جمهورك، تلاقي ضيفك، ثم تجهّز حلقتك. ابدأ من أي محطة تناسبك.',

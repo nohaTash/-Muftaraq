@@ -49,7 +49,7 @@ export function StudioMap({ workspaceId, activeCount }: StudioMapProps) {
         <h2 id="studio-welcome" className="mt-4 text-h1 text-ink sm:text-display">{t('studio.home.welcome')}</h2>
         <p className="mt-3 text-body-lg text-ink-muted text-pretty">{t('studio.home.lead')}</p>
         <Link
-          to={paths.studio.section(workspaceId, 'production')}
+          to={paths.studio.section(workspaceId, 'content')}
           className="pressable mt-4 inline-flex min-h-10 items-center gap-2 rounded-full border border-line bg-surface/80 px-4 text-small text-ink-muted hover:text-ink"
         >
           <span className="text-body font-semibold text-ink tabular-nums">{activeCount ?? '—'}</span>

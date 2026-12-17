@@ -104,15 +104,19 @@ export function StudioShell() {
                   <span aria-hidden="true" className="brand-path absolute inset-x-6 top-[22px] h-0.5 rounded-full opacity-40" />
                   {destination.tabs.map((tab, i) => {
                     const current = activeTab === tab
+                    // Episode preparation is reached by choosing an episode in the library, not from this strip.
+                    const locked = tab.section === 'production' && !current
+                    const Stop = locked ? 'div' : Link
                     return (
                       <li key={tab.label} className="relative min-w-44 flex-1">
-                        <Link
+                        <Stop
                           to={tabPath(workspaceId, tab)}
                           aria-current={current ? 'page' : undefined}
+                          aria-disabled={locked || undefined}
                           aria-label={t(tab.label)}
                           className={cn(
-                            'pressable group flex h-full items-start gap-3 rounded-md border px-3 py-2.5 transition-colors',
-                            current ? 'studio-step-current border-transparent shadow-sm' : 'border-line bg-surface hover:border-line-strong',
+                            'group flex h-full items-start gap-3 rounded-md border px-3 py-2.5 transition-colors',
+                            current ? 'studio-step-current border-transparent shadow-sm' : locked ? 'cursor-default border-dashed border-line bg-surface/60' : 'pressable border-line bg-surface hover:border-line-strong',
                           )}
                         >
                           <span
@@ -128,9 +132,9 @@ export function StudioShell() {
                             <span className={cn('block text-body leading-snug', current ? 'font-semibold text-ink' : 'text-ink-muted group-hover:text-ink')}>
                               {t(tab.label)}
                             </span>
-                            <span className="mt-0.5 block text-caption text-ink-muted">{t(tab.hint)}</span>
+                            <span className="mt-0.5 block text-caption text-ink-muted">{t(locked ? 'studio.tabHint.preparationLocked' : tab.hint)}</span>
                           </span>
-                        </Link>
+                        </Stop>
                       </li>
                     )
                   })}
