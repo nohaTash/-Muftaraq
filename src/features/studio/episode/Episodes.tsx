@@ -1,4 +1,5 @@
 import {useEffect,useState,type ReactNode} from 'react'
+import {ChevronDown} from 'lucide-react'
 import {useLocation,useNavigate,useSearchParams} from 'react-router'
 import {Button,ButtonLink} from '@/components/ui/Button'
 import {useStudioLocation} from '@/layouts/studio/useStudioLocation'
@@ -103,29 +104,37 @@ function Index({w,library}:{w:string;library:ReactNode}){
       {!library&&projects.length>0&&<select className={field+' max-w-64'} aria-label={t('Episode','الحلقة')} value={researching?'':selected?.id??''} onChange={e=>navigate(open(e.target.value))}>
         {(researching||!selected)&&<option value="" disabled>{t('Choose an episode','اختر حلقة')}</option>}
         {projects.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}</select>}
-      <ButtonLink variant="secondary" to={paths.studio.section(w,'research')+'?topic=new'}>{t('New research topic','موضوع بحث جديد')}</ButtonLink>
+      {!library&&<ButtonLink variant="secondary" to={paths.studio.section(w,'research')+'?topic=new'}>{t('New research topic','موضوع بحث جديد')}</ButtonLink>}
       <Button onClick={begin}>{t('New episode','حلقة جديدة')}</Button>
     </header>
     {notice&&<p role="alert">{notice}</p>}
     {params.has('mediaError')&&<p role="alert">{t('Project saved. Attach the recording again.','حُفظ المشروع. أعد ربط التسجيل.')}</p>}
     {(error||media.error)&&<Button onClick={()=>{void reload();void media.reload()}}>{t('Retry loading','إعادة التحميل')}</Button>}
     {loading&&!projects.length?<p>{tr('state.loading')}</p>:library?<>
-      <div className="flex flex-wrap gap-2">
-        <input className={field+' flex-1 min-w-48'} type="search" placeholder={t('Episode, topic, category, #tag','حلقة، موضوع، فئة، #وسم')} value={query} onChange={e=>search(e.target.value.replace(/^#/,''))}/>
-        <select className={field+' max-w-48'} value={stage} onChange={e=>filter(e.target.value)}>
-          <option value="">{t('All stages','كل المراحل')}</option>
-          {Object.entries(productionStageLabels).map(([id,key])=><option key={id} value={id}>{tr(key)}</option>)}
-        </select>
-      </div>
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-        {shown.map(p=><article className="grid content-between gap-2 rounded-md border border-line bg-surface p-4" key={p.id}>
-          <span className="text-small text-accent-ink">{tr(productionStageLabels[p.stage])}</span>
-          <h2 className="font-semibold">{p.title}</h2><p className="line-clamp-2 text-small">{p.description}</p>
-          <div className="flex gap-2"><ButtonLink size="sm" to={open(p.id)}>{t('Open workspace','فتح المساحة')}</ButtonLink><Button variant="ghost" size="sm" onClick={()=>edit(p)}>{t('Edit','تعديل')}</Button></div>
-        </article>)}
-      </div>
-      {!shown.length&&<p>{t('No matching projects','لا توجد مشاريع مطابقة')}</p>}
-      {demo&&!stage&&<details open={!projects.length}><summary className="cursor-pointer font-semibold">{tr('studio.demoFictional')} · 12</summary>
+      {/* 1) Episodes you are preparing → open one to continue. */}
+      <section aria-labelledby="library-projects" className="grid gap-3">
+        <div>
+          <h2 id="library-projects" className="text-h4 font-semibold">{t('Episodes in preparation','حلقاتك قيد التجهيز')} · {projects.length}</h2>
+          <p className="text-small text-ink-muted">{t('Pick an episode to continue preparing it, step by step.','اختر حلقة عشان تكمّل تجهيزها خطوة بخطوة.')}</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <input className={field+' flex-1 min-w-48'} type="search" placeholder={t('Episode, topic, category, #tag','حلقة، موضوع، فئة، #وسم')} value={query} onChange={e=>search(e.target.value.replace(/^#/,''))}/>
+          <select className={field+' max-w-48'} aria-label={t('Stage','المرحلة')} value={stage} onChange={e=>filter(e.target.value)}>
+            <option value="">{t('All stages','كل المراحل')}</option>
+            {Object.entries(productionStageLabels).map(([id,key])=><option key={id} value={id}>{tr(key)}</option>)}
+          </select>
+        </div>
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {shown.map(p=><article className="grid content-between gap-2 rounded-md border border-line bg-surface p-4 shadow-sm" key={p.id}>
+            <span className="w-fit rounded-full bg-accent-soft px-2.5 py-0.5 text-caption font-semibold text-accent-ink">{tr(productionStageLabels[p.stage])}</span>
+            <h3 className="font-semibold">{p.title}</h3><p className="line-clamp-2 text-small text-ink-muted">{p.description}</p>
+            <div className="flex gap-2"><ButtonLink size="sm" to={open(p.id)}>{t('Continue preparing','كمّل التجهيز')}</ButtonLink><Button variant="ghost" size="sm" onClick={()=>edit(p)}>{t('Edit','تعديل')}</Button></div>
+          </article>)}
+        </div>
+        {!shown.length&&<p className="rounded-sm bg-elevated p-3 text-small text-ink-muted">{projects.length?t('No matching projects','لا توجد مشاريع مطابقة'):t('No episodes yet. Start with "New episode".','ما فيه حلقات للحين. ابدأ بزر «حلقة جديدة».')}</p>}
+      </section>
+      {/* 2) Episodes already published (fictional demo) → reopen one as a project. */}
+      {demo&&!stage&&<details className="rounded-md border border-line bg-surface p-4" open={!projects.length}><summary className="cursor-pointer font-semibold">{t('Published episodes','حلقاتك المنشورة')} · 12 <span className="text-small font-normal text-ink-muted">({tr('studio.demoFictional')}) · {t('open any as a new project','افتح أي حلقة كمشروع جديد')}</span></summary>
         <div className="mt-3 grid gap-2 md:grid-cols-3">{demo.episodes.filter(x=>match(x.title[locale]+demo.topics[x.topic][locale])).map(x=>
           <button className="rounded-sm border border-line bg-surface p-3 text-start hover:bg-elevated" key={x.id} onClick={async()=>{
             const prior=projects.find(p=>p.description.includes('['+x.id+']'))
@@ -136,15 +145,18 @@ function Index({w,library}:{w:string;library:ReactNode}){
               navigate(open(p.id))
             }catch{fail(true)}
           }}>{x.title[locale]}<span className="block text-caption text-ink-muted">{demo.topics[x.topic][locale]} · {x.minutes} {t('min · Open as project','دقيقة · فتح كمشروع')}</span></button>)}</div></details>}
-      {media.assets.length>0&&<div className="grid gap-2 rounded-md border border-line bg-surface p-3">
-        <select className={field} value={asset} onChange={async e=>{
+      {problem&&<p role="alert">{t('Local storage unavailable','تعذر التخزين المحلي')}</p>}
+      {/* 3) Your audio and video files. */}
+      {library}
+      {/* 4) Turn one of those files into an episode. */}
+      {media.assets.length>0&&<div className="grid gap-2 rounded-md border border-line bg-surface p-4">
+        <h2 className="font-semibold">{t('Start an episode from a recording','ابدأ حلقة من تسجيل عندك')}</h2>
+        <select className={field} aria-label={t('Preview a recording','معاينة تسجيل')} value={asset} onChange={async e=>{
           const id=e.target.value;select(id);show(undefined)
           if(id)try{show(await studioMediaRepository.getFile(w,id))}catch{fail(true)}
         }}><option value="">{t('Preview a recording','معاينة تسجيل')}</option>{media.assets.map(m=><option key={m.id} value={m.id}>{m.title}</option>)}</select>
         {preview&&<><Player blob={preview}/><Button onClick={()=>edit(null)}>{t('Create episode from recording','إنشاء حلقة من التسجيل')}</Button></>}
       </div>}
-      {problem&&<p role="alert">{t('Local storage unavailable','تعذر التخزين المحلي')}</p>}
-      {library}
     </>:researching?<section className="grid min-w-0 gap-3 rounded-md border border-line bg-surface p-4">
       <h2 className="text-h4 font-semibold">{t('New research topic','موضوع بحث جديد')}</h2>
       <p className="text-small text-ink-muted">{t('Search immediately. Saved references will accompany the episode you create here.','ابدأ البحث مباشرة. ستنتقل المراجع المحفوظة إلى الحلقة التي تنشئها هنا.')}</p>
@@ -159,7 +171,7 @@ function Index({w,library}:{w:string;library:ReactNode}){
       </>}
     </section>:selected?<Detail key={selected.id} p={selected} assets={media.assets} reload={media.reload} edit={()=>edit(selected)}/>:
       <ButtonLink to={paths.studio.section(w,'content')} variant="secondary">{t('Choose an episode from the library','اختر حلقة من المكتبة')}</ButtonLink>}
-    {!library&&<details onToggle={e=>{if(!e.currentTarget.open)void reload()}}><summary className="cursor-pointer font-semibold">{tr('nav.studio.production')}</summary>
+    {!library&&<details className="rounded-md border border-line bg-surface p-4" onToggle={e=>{if(!e.currentTarget.open)void reload()}}><summary className="cursor-pointer font-semibold"><span>{tr('nav.studio.production')}</span> <span className="text-small font-normal text-ink-muted">· {t('all your episodes by stage','كل حلقاتك حسب المرحلة')}</span></summary>
       <ProductionBoard key={board} workspaceId={w} onCreate={begin}/></details>}
     <ProjectFormDialog open={dialog!==undefined} project={dialog??undefined} onClose={()=>edit(undefined)} onSave={save}/>
   </div>
@@ -216,8 +228,6 @@ function Detail({p,assets,reload,edit}:{p:StudioProject;assets:StudioMediaAsset[
     })().catch(()=>fail(true))
     return ()=>{live=false}
   },[key,d.media,w])
-  const heading='cursor-pointer text-h4 font-semibold'
-  const panel='grid min-w-0 gap-3 rounded-md border border-line bg-surface p-4'
   const editor=path.endsWith('branches')||params.get('tab')==='knowledge'
   const review=['review','publishing'].includes(params.get('tab')??'')
   const canPublish=ready(d,duration)&&!!blob&&approved===signature&&!failed&&!busy&&!versions.some(v=>v.signature===signature)
@@ -229,33 +239,54 @@ function Detail({p,assets,reload,edit}:{p:StudioProject;assets:StudioMediaAsset[
       await publish(version,duration);history([...versions,version]);approve('')
     }catch{fail(true)}finally{wait(false)}
   }
+  const published=versions.some(v=>v.signature===signature)
+  // Where this episode stands: one flag per step, shown on the progress strip and each step.
+  const done=[d.sources.length>0, !!(d.objective.trim()&&d.brief.trim()), !!d.media, versions.length>0]
+  const steps=[
+    t('Research and sources','البحث والمصادر'),
+    t('Brief and questions','الموجز والأسئلة'),
+    t('Recording and segments','التسجيل والمقاطع'),
+    t('Review and publish','المراجعة والنشر'),
+  ]
   return <>
-    <div className="studio-context rounded-md border border-line p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-h3 font-semibold">{p.title}</h2>
-        <span className="text-small">{versions.some(v=>v.signature===signature)?t('Published locally','منشورة محليًا'):t('Local draft','مسودة محلية')}</span>
+    <div className="studio-context grid gap-3 rounded-md border border-line p-4 sm:p-5">
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="me-auto text-h3 font-semibold">{p.title}</h2>
+        <span className={'rounded-full border px-3 py-1 text-caption font-semibold '+(published?'border-success/40 bg-success/10 text-success-ink':'border-line bg-surface text-ink-muted')}>{published?t('Published locally','منشورة محليًا'):t('Local draft','مسودة محلية')}</span>
         <Button variant="secondary" size="sm" onClick={edit}>{t('Edit title and description','تعديل العنوان والوصف')}</Button>
       </div>
-      <p className="my-2 whitespace-pre-line text-small">{p.description}</p>
-      <div className="grid items-end gap-2 md:grid-cols-[1fr_2fr_auto]">
+      {p.description&&<p className="whitespace-pre-line text-small text-ink-muted">{p.description}</p>}
+      <div className="grid items-end gap-2 md:grid-cols-[1fr_2fr]">
         <label>{t('Topic','الموضوع')}<select className={field} value={d.topic} onChange={e=>patch({topic:e.target.value})}>
           <option value="">{t('Choose topic','اختر موضوعًا')}</option>{areas.map((a,i)=><option key={i} value={i}>{a[locale]}</option>)}</select></label>
         <label>{t('Objective','الهدف')}<input className={field} value={d.objective} onChange={e=>patch({objective:e.target.value})}/></label>
-        <ButtonLink variant="secondary" to={paths.studio.section(w,'connect')+'?project='+p.id+'&topic='+d.topic}>{t('Find guests','اختيار الضيوف')}</ButtonLink>
       </div>
-      {guests.map(g=><p key={g.id}>{g.name[locale]} · {g.title[locale]}</p>)}
-      {p.opportunityId&&<ButtonLink variant="ghost" to={paths.studio.section(w,'opportunities')+'?idea='+p.opportunityId}>{t('Linked opportunity','الفرصة المرتبطة')}</ButtonLink>}
+      <div className="flex flex-wrap items-center gap-2 text-small">
+        <span className="text-ink-muted">{t('Guests:','الضيوف:')}</span>
+        {guests.length?guests.map(g=><span key={g.id} className="rounded-full bg-accent-soft px-2.5 py-0.5 font-medium text-ink">{g.name[locale]} · {g.title[locale]}</span>):<span className="text-ink-muted">{t('none yet','ما فيه ضيوف للحين')}</span>}
+        <ButtonLink size="sm" variant="secondary" to={paths.studio.section(w,'connect')+'?project='+p.id+'&topic='+d.topic}>{t('Find guests','اختيار الضيوف')}</ButtonLink>
+        {p.opportunityId&&<ButtonLink size="sm" variant="ghost" to={paths.studio.section(w,'opportunities')+'?idea='+p.opportunityId}>{t('Linked opportunity','الفرصة المرتبطة')}</ButtonLink>}
+      </div>
     </div>
+    {/* The four steps of preparing an episode, in order. */}
+    <ol aria-label={t('Preparation steps','خطوات التجهيز')} className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      {steps.map((label,i)=><li key={i} className={'flex items-center gap-2 rounded-md border p-2.5 text-small '+(done[i]?'border-transparent bg-accent-soft text-ink':'border-line bg-surface text-ink-muted')}>
+        <span aria-hidden="true" className={'grid size-6 shrink-0 place-items-center rounded-full text-caption font-semibold '+(done[i]?'brand-path text-white':'border border-line-strong')}>{done[i]?'✓':i+1}</span>
+        <span className="font-medium">{label}</span><span className="sr-only">{done[i]?t('done','تمت'):t('not yet','لم تتم')}</span>
+      </li>)}
+    </ol>
     {failed&&<p role="alert">{t('Storage failed. Check local capacity.','تعذر الحفظ. تحقق من سعة التخزين.')}</p>}
-    <details className={panel} open={!editor&&!review}>
-      <summary className={heading}>{t('Research intelligence','البحث العلمي والمصادر')}</summary>
-      <div className="mt-4"><Research workspace={w} sources={d.sources} save={s=>patch({sources:[...d.sources,s]})}/></div>
-    </details>
-    <details className={panel}><summary className={heading}>{t('Brief, evidence and questions','الموجز والأدلة والأسئلة')} · {d.sources.length}</summary>
-      <div className="mt-3">{guests.map(g=><p key={g.id}>{g.name[locale]} · {g.discussion[locale]}</p>)}<Brief d={d} patch={patch}/></div>
-    </details>
-    <details className={panel} open={editor}><summary className={heading}>{t('Recording and knowledge editor','التسجيل ومحرر المعرفة')}</summary>
-      <div className="mt-3 grid min-w-0 gap-3">
+    <Step n={1} done={done[0]} open={!editor&&!review} title={t('Research intelligence','البحث العلمي والمصادر')}
+      hint={t('Find studies and reliable sources on the topic and save what you need.','دوّر على دراسات ومصادر موثوقة عن الموضوع، واحفظ اللي تحتاجه.')}>
+      <Research workspace={w} sources={d.sources} save={s=>patch({sources:[...d.sources,s]})}/>
+    </Step>
+    <Step n={2} done={done[1]} title={t('Brief, evidence and questions','الموجز والأدلة والأسئلة')+' · '+d.sources.length}
+      hint={t('Write what the episode is about, the numbers you rely on, and the questions for the guest.','اكتب فكرة الحلقة، والأرقام اللي تعتمد عليها، والأسئلة للضيف.')}>
+      {guests.map(g=><p key={g.id}>{g.name[locale]} · {g.discussion[locale]}</p>)}<Brief d={d} patch={patch}/>
+    </Step>
+    <Step n={3} done={done[2]} open={editor} title={t('Recording and knowledge editor','التسجيل ومحرر المعرفة')}
+      hint={t('Attach the recording, then split it into segments linked to concepts and sources.','اربط التسجيل، وقسّمه لمقاطع مربوطة بالمفاهيم والمصادر.')}>
+      <div className="grid min-w-0 gap-3">
         <div className="flex flex-wrap items-end gap-2">
           <select className={field+' min-w-40 flex-1'} value={d.media} onChange={e=>{
             const id=e.target.value
@@ -271,9 +302,10 @@ function Detail({p,assets,reload,edit}:{p:StudioProject;assets:StudioMediaAsset[
         {d.media&&!blob&&<p>{t('Recording unavailable or loading','جارٍ تحميل التسجيل أو أنه غير متاح')}</p>}
         <Timeline d={d} patch={patch} time={time} duration={duration}/>
       </div>
-    </details>
-    <details className={panel} open={review}><summary className={heading}>{t('Review and local publication','المراجعة والنشر المحلي')}</summary>
-      <div className="mt-4 grid gap-3">
+    </Step>
+    <Step n={4} done={done[3]} open={review} title={t('Review and local publication','المراجعة والنشر المحلي')}
+      hint={t('Confirm rights and the editorial review, then publish the version.','تأكد من الحقوق والمراجعة التحريرية، وبعدها انشر النسخة.')}>
+      <div className="grid gap-3">
         <label>{t('Rights and permissions','الحقوق والأذونات')}<input className={field} value={d.rights} onChange={e=>patch({rights:e.target.value})}/></label>
         <label>{t('Editorial review','المراجعة التحريرية')}<textarea className={field} value={d.review} onChange={e=>patch({review:e.target.value})}/></label>
         <select className={field} value={d.visibility} onChange={e=>patch({visibility:e.target.value})}>
@@ -289,10 +321,24 @@ function Detail({p,assets,reload,edit}:{p:StudioProject;assets:StudioMediaAsset[
           {v.draft.segments.map(s=><p key={s.id}>{s.start}–{s.end} · {s.text}</p>)}
         </details>)}
       </div>
-    </details>
+    </Step>
     <MediaAssetFormDialog open={upload} onClose={()=>dialog(false)} onSave={async input=>{
       const m=await studioMediaRepository.create(w,input)
       await reload();patch({media:m.id,rights:m.sourceRights,review:''})
     }}/>
   </>
+}
+/** One preparation step: number (or ✓ when done), title, one line on its purpose, then its tools. */
+function Step({n,title,hint,done,open,children}:{n:number;title:string;hint:string;done:boolean;open?:boolean;children:ReactNode}){
+  return <details className="group grid min-w-0 rounded-md border border-line bg-surface shadow-sm open:shadow-md" open={open}>
+    <summary className="flex cursor-pointer list-none items-center gap-3 p-4 [&::-webkit-details-marker]:hidden">
+      <span aria-hidden="true" className={'grid size-8 shrink-0 place-items-center rounded-full text-small font-semibold '+(done?'brand-path text-white':'border-2 border-brand-violet text-ink')}>{done?'✓':n}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-h4 font-semibold">{title}</span>
+        <span className="block text-small text-ink-muted">{hint}</span>
+      </span>
+      <ChevronDown aria-hidden="true" className="size-5 shrink-0 text-ink-muted transition-transform group-open:rotate-180"/>
+    </summary>
+    <div className="min-w-0 border-t border-line p-4">{children}</div>
+  </details>
 }
