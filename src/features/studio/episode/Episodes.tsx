@@ -17,6 +17,7 @@ import {loadDemo} from '../intelligence/model'
 import {MediaLibrary} from '../mediaLibrary/MediaLibrary'
 import {useStudioProjects} from '../production/useStudioProjects'
 import {productionStageLabels} from '../production/productionStages'
+import {stations} from '../overview/stations'
 import {ProjectFormDialog} from '../production/ProjectFormDialog'
 import {useStudioMediaAssets} from '../mediaLibrary/useStudioMediaAssets'
 import {MediaAssetFormDialog} from '../mediaLibrary/MediaAssetFormDialog'
@@ -49,7 +50,7 @@ function Index({w,library}:{w:string;library:boolean}){
   const [params]=useSearchParams()
   const navigate=useNavigate()
   const [query,search]=useState('')
-  const [stage,filter]=useState('')
+  const [stage,filter]=useState(()=>params.get('stage')??'')
   const [dialog,edit]=useState<StudioProject|null|undefined>(params.get('new')==='1'?null:undefined)
   useEffect(()=>{
     if(params.get('new')!=='1')return
@@ -95,7 +96,7 @@ function Index({w,library}:{w:string;library:boolean}){
   const shown=projects.filter(p=>{
     const d=read(draftKey(w,p.id))
     const m=media.assets.find(a=>a.id===d.media)
-    return (!stage||stage===p.stage)&&match([p.title,p.description,d.topic,m?.category,m?.tags.join(' ')].join(' '))
+    return (!stage||stage.split(',').includes(p.stage))&&match([p.title,p.description,d.topic,m?.category,m?.tags.join(' ')].join(' '))
   })
   const [problem,fail]=useState(false)
   const [ai,showAI]=useState(false)
@@ -121,6 +122,7 @@ function Index({w,library}:{w:string;library:boolean}){
           <input className={field+' flex-1 min-w-48'} type="search" placeholder={t('Episode, topic, category, #tag','حلقة، موضوع، فئة، #وسم')} value={query} onChange={e=>search(e.target.value.replace(/^#/,''))}/>
           <select className={field+' max-w-48'} aria-label={t('Stage','المرحلة')} value={stage} onChange={e=>filter(e.target.value)}>
             <option value="">{t('All stages','كل المراحل')}</option>
+            {stage.includes(',')&&<option value={stage}>{tr(stations.find(s=>s.stages.join(',')===stage)?.label??'studio.road.idea')}</option>}
             {Object.entries(productionStageLabels).map(([id,key])=><option key={id} value={id}>{tr(key)}</option>)}
           </select>
         </div>

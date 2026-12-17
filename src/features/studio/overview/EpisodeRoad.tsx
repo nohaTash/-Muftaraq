@@ -1,171 +1,122 @@
 import type { CSSProperties } from 'react'
 import { Link } from 'react-router'
-import { CalendarClock, Sparkles } from 'lucide-react'
+import { CalendarClock, Eye } from 'lucide-react'
+import { ButtonLink } from '@/components/ui/Button'
 import { useT } from '@/hooks/useT'
 import { paths } from '@/routes/paths'
-import { usePreferences } from '@/stores/preferencesStore'
-import type { ProjectPriority, StudioProject } from '@/types/studio'
+import type { StudioProject } from '@/types/studio'
 import { cn } from '@/utils/cn'
-import { stationIndexOf, stations, type StationId } from './stations'
+import { useLanguage } from '../connect/ProfileForm'
+import { stationIndexOf, stations } from './stations'
 
 const stationTint = ['var(--violet)', 'var(--periwinkle)', 'var(--turquoise)', 'var(--peach)', 'var(--violet)', 'var(--periwinkle)', 'var(--turquoise)']
-const priorityTint: Record<ProjectPriority, string> = { high: 'var(--peach)', normal: 'var(--periwinkle)', low: 'var(--turquoise)' }
-
-type Kpi = { label: string; value: number | string }
 
 type EpisodeRoadProps = {
   workspaceId: string
   loading: boolean
-  /** Projects inside the date range — drive the station counts. */
+  /** Projects inside the date range. */
   inRange: StudioProject[]
-  /** Projects after station + priority filters — drive the list. */
-  visible: StudioProject[]
-  kpis: Kpi[]
-  station: StationId | null
-  onStation: (id: StationId) => void
-  priority: ProjectPriority | null
-  onPriority: (id: ProjectPriority) => void
   todayKey: string
 }
 
-/** The episode road: seven stops, real counts, and the episodes travelling on it. */
-export function EpisodeRoad(props: EpisodeRoadProps) {
-  const { workspaceId, loading, inRange, visible, kpis, station, onStation, priority, onPriority, todayKey } = props
-  const t = useT()
-  const locale = usePreferences((s) => s.locale)
-
+/**
+ * The episode road, as a quick summary: how many episodes stand at each stop (each stop opens
+ * the library filtered to it), alerts only when something needs attention, and the episode
+ * you worked on last. The full list lives in the episode library.
+ */
+export function EpisodeRoad({ workspaceId, loading, inRange, todayKey }: EpisodeRoadProps) {
+  const tr = useT()
+  const { t } = useLanguage()
+  const library = paths.studio.section(workspaceId, 'content')
   const counts = stations.map((item) => inRange.filter((project) => item.stages.includes(project.stage)).length)
-  const recent = [...visible].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 8)
+  const overdue = inRange.filter((p) => p.dueDate && p.dueDate < todayKey && p.stage !== 'distribution').length
+  const inReview = inRange.filter((p) => p.stage === 'review').length
+  const last = [...inRange].filter((p) => p.stage !== 'distribution').sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]
+  const at = last ? stationIndexOf(last.stage) : -1
 
   return (
     <section aria-labelledby="road-title" className="rounded-lg border border-line bg-surface p-5 sm:p-6">
-      <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
-        <div>
-          <h2 id="road-title" className="text-h3 font-semibold text-ink">{t('studio.road.title')}</h2>
-          <p className="mt-1 text-small text-ink-muted">{t('studio.road.hint')}</p>
-        </div>
-        <dl aria-label={t('studio.production.kpis')} className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {kpis.map((kpi) => (
-            <div key={kpi.label} className="rounded-md bg-elevated px-3 py-2">
-              <dt className="text-caption text-ink-muted">{kpi.label}</dt>
-              <dd className="text-h3 font-semibold leading-tight text-ink tabular-nums">{kpi.value}</dd>
-            </div>
-          ))}
-        </dl>
-      </div>
+      <h2 id="road-title" className="text-h3 font-semibold text-ink">{tr('studio.road.title')}</h2>
+      <p className="mt-1 text-small text-ink-muted">{tr('studio.road.hint')}</p>
 
-      {/* The road */}
-      <div className="-mx-2 mt-6 overflow-x-auto px-2 pb-2">
-        <ol className="relative grid min-w-[640px] grid-cols-7">
-          <span aria-hidden="true" className="brand-path absolute inset-x-[7%] top-[22px] h-[3px] rounded-full opacity-70" />
-          {stations.map((item, i) => {
-            const count = counts[i] ?? 0
-            const pressed = station === item.id
-            return (
-              <li key={item.id} className="relative flex justify-center" style={{ '--tint': stationTint[i] } as CSSProperties}>
-                <button
-                  type="button"
-                  aria-pressed={pressed}
-                  aria-label={`${t(item.label)}: ${loading ? '—' : count}`}
-                  onClick={() => onStation(item.id)}
-                  className="pressable group flex flex-col items-center gap-2 rounded-md px-1 pb-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-                >
-                  <span
-                    className={cn(
-                      'flex size-11 items-center justify-center rounded-full border-[3px] text-body font-semibold tabular-nums transition-[transform,box-shadow] duration-200',
-                      count > 0
-                        ? 'border-[var(--tint)] bg-[color-mix(in_srgb,var(--tint)_22%,var(--mf-surface))] text-ink'
-                        : 'border-line bg-surface text-ink-muted',
-                      pressed ? 'scale-110 shadow-[0_0_0_4px_color-mix(in_srgb,var(--tint)_30%,transparent)]' : 'group-hover:scale-105',
-                    )}
-                  >
-                    {loading ? '—' : count}
-                  </span>
-                  <span className={cn('text-center text-small leading-snug', pressed ? 'font-semibold text-ink' : 'text-ink-muted group-hover:text-ink')}>
-                    {t(item.label)}
-                  </span>
-                </button>
-              </li>
-            )
-          })}
-        </ol>
-      </div>
-
-      {/* The coming agent — stated as planned, not a control. */}
-      <p className="mt-3 flex items-start gap-2 rounded-md border border-dashed border-line px-3 py-2 text-small text-ink-muted">
-        <Sparkles className="mt-0.5 size-4 shrink-0 text-ai-ink" aria-hidden="true" />
-        <span className="flex-1">{t('studio.road.agent')}</span>
-        <span className="shrink-0 rounded-full bg-elevated px-2 py-0.5 text-caption">{t('studio.nav.planned')}</span>
-      </p>
-
-      {/* Episodes on the road */}
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-        <h3 className="text-h4 font-semibold text-ink">{t('studio.road.episodes')}</h3>
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t('studio.dashboard.priorityChartTitle')}>
-          {(['high', 'normal', 'low'] as const).map((id) => {
-            const value = inRange.filter((project) => project.priority === id).length
-            return (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={priority === id}
-                onClick={() => onPriority(id)}
-                style={{ '--tint': priorityTint[id] } as CSSProperties}
-                className={cn(
-                  'pressable inline-flex min-h-9 items-center gap-2 rounded-full border px-3 text-small',
-                  priority === id
-                    ? 'border-[var(--tint)] bg-[color-mix(in_srgb,var(--tint)_18%,var(--mf-surface))] font-semibold text-ink'
-                    : 'border-line text-ink-muted hover:bg-elevated hover:text-ink',
-                )}
+      {/* The road: fits the page; each stop opens the library filtered to it. */}
+      <ol className="relative mt-6 grid grid-cols-4 gap-y-5 sm:grid-cols-7">
+        <span aria-hidden="true" className="brand-path absolute inset-x-[7%] top-[22px] hidden h-[3px] rounded-full opacity-70 sm:block" />
+        {stations.map((item, i) => {
+          const count = counts[i] ?? 0
+          return (
+            <li key={item.id} className="relative flex justify-center" style={{ '--tint': stationTint[i] } as CSSProperties}>
+              <Link
+                to={library + '?stage=' + item.stages.join(',')}
+                aria-label={`${tr(item.label)}: ${loading ? '—' : count}`}
+                className="pressable group flex flex-col items-center gap-2 rounded-md px-1 pb-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
               >
-                <span aria-hidden="true" className="size-2 rounded-full bg-[var(--tint)]" />
-                {t(`studio.production.priority.${id}`)}
-                <span className="tabular-nums">{value}</span>
-              </button>
-            )
-          })}
-        </div>
-      </div>
-
-      {loading ? (
-        <p role="status" className="py-8 text-center text-small text-ink-muted">{t('state.loading')}</p>
-      ) : recent.length === 0 ? (
-        <p className="mt-3 rounded-md bg-elevated p-4 text-small text-ink-muted">{t('studio.road.empty')}</p>
-      ) : (
-        <ol className="mt-3 divide-y divide-line">
-          {recent.map((project) => {
-            const at = stationIndexOf(project.stage)
-            const overdue = !!project.dueDate && project.dueDate < todayKey && project.stage !== 'distribution'
-            return (
-              <li key={project.id}>
-                <Link
-                  to={`${paths.studio.section(workspaceId, 'production')}?episode=${encodeURIComponent(project.id)}`}
-                  className="pressable -mx-2 grid gap-3 rounded-md px-2 py-3 hover:bg-elevated sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
+                <span
+                  className={cn(
+                    'flex size-11 items-center justify-center rounded-full border-[3px] text-body font-semibold tabular-nums transition-transform duration-200 group-hover:scale-105',
+                    count > 0
+                      ? 'border-[var(--tint)] bg-[color-mix(in_srgb,var(--tint)_22%,var(--mf-surface))] text-ink'
+                      : 'border-line bg-surface text-ink-muted',
+                  )}
                 >
-                  <span className="min-w-0">
-                    <span className="flex items-center gap-2">
-                      <span
-                        aria-hidden="true"
-                        className="size-2 shrink-0 rounded-full"
-                        style={{ background: priorityTint[project.priority] }}
-                      />
-                      <span className="truncate text-body font-semibold text-ink">{project.title}</span>
-                    </span>
-                    {project.dueDate ? (
-                      <span className={cn('mt-1 inline-flex items-center gap-1 text-caption', overdue ? 'text-error-ink' : 'text-ink-muted')}>
-                        <CalendarClock className="size-3.5" aria-hidden="true" />
-                        {overdue ? t('studio.production.overdue') + ' · ' : ''}
-                        {new Date(project.dueDate).toLocaleDateString(locale)}
-                      </span>
-                    ) : null}
-                  </span>
-                  <MiniRoad at={at} label={t(stations[at]?.label ?? 'studio.road.idea')} />
-                </Link>
-              </li>
-            )
-          })}
-        </ol>
+                  {loading ? '—' : count}
+                </span>
+                <span className="text-center text-small leading-snug text-ink-muted group-hover:text-ink">{tr(item.label)}</span>
+              </Link>
+            </li>
+          )
+        })}
+      </ol>
+
+      {/* Only what needs attention. */}
+      {!loading && (overdue > 0 || inReview > 0) && (
+        <div className="mt-5 flex flex-wrap gap-2">
+          {overdue > 0 && (
+            <p className="inline-flex items-center gap-2 rounded-full border border-error/30 bg-error/10 px-3 py-1.5 text-small text-error-ink">
+              <CalendarClock aria-hidden="true" className="size-4" />
+              {t('Overdue episodes: ', 'حلقات متأخرة عن موعدها: ')}<span className="font-semibold tabular-nums">{overdue}</span>
+            </p>
+          )}
+          {inReview > 0 && (
+            <Link
+              to={library + '?stage=review'}
+              className="pressable inline-flex items-center gap-2 rounded-full border border-warning/40 bg-warning/10 px-3 py-1.5 text-small text-warning-ink hover:underline"
+            >
+              <Eye aria-hidden="true" className="size-4" />
+              {t('Waiting for review: ', 'بانتظار المراجعة: ')}<span className="font-semibold tabular-nums">{inReview}</span>
+            </Link>
+          )}
+        </div>
       )}
+
+      {/* Pick up where you left off. */}
+      <div className="mt-6 border-t border-line pt-5">
+        <h3 className="text-h4 font-semibold text-ink">{t('The episode you worked on last', 'آخر حلقة اشتغلتي عليها')}</h3>
+        {loading ? (
+          <p role="status" className="py-4 text-small text-ink-muted">{tr('state.loading')}</p>
+        ) : last ? (
+          <div className="mt-3 flex flex-wrap items-center gap-4 rounded-md bg-elevated p-4">
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-body font-semibold text-ink">{last.title}</p>
+              {last.dueDate && (
+                <p className={cn('mt-1 inline-flex items-center gap-1 text-caption', last.dueDate < todayKey ? 'text-error-ink' : 'text-ink-muted')}>
+                  <CalendarClock className="size-3.5" aria-hidden="true" />
+                  <time dateTime={last.dueDate} className="tabular-nums">{last.dueDate}</time>
+                </p>
+              )}
+            </div>
+            <MiniRoad at={at} label={tr(stations[at]?.label ?? 'studio.road.idea')} />
+            <ButtonLink size="sm" to={`${paths.studio.section(workspaceId, 'production')}?episode=${encodeURIComponent(last.id)}`}>
+              {t('Continue preparing', 'كمّل التجهيز')}
+            </ButtonLink>
+          </div>
+        ) : (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-md bg-elevated p-4 text-small text-ink-muted">
+            {t('No episodes in this period yet.', 'ما فيه حلقات في هالفترة للحين.')}
+            <ButtonLink size="sm" variant="secondary" to={library}>{t('Go to the episode library', 'روح لمكتبة الحلقات')}</ButtonLink>
+          </div>
+        )}
+      </div>
     </section>
   )
 }
