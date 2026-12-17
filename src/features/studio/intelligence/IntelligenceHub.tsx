@@ -181,7 +181,7 @@ function IdeaPath({row,data}:{row:Row;data:Dataset}) {
         <p className="mt-2 rounded-sm bg-elevated px-3 py-2 text-small font-medium text-ink">{text('High demand, little coverage: a good chance for a new episode.','طلب كبير وتغطية قليلة = فرصة لحلقة جديدة.')}</p>
       </Stop>
 
-      <Stop n={2} title={text('Material you already have in the archive','عندك في الأرشيف مادة تفيدك')}>
+      <Stop n={2} title={text('A recording from the programs archive that fits','تسجيل قديم من أرشيف البرامج يناسبها')}>
         <p className="text-ink">{text('A recording from ','تسجيل من سنة ')}<span className="tabular-nums">{row.source.year}</span>: <strong>«{row.source.title[locale]}»</strong></p>
         <p className="mt-1 text-small text-ink-muted">{text('Use it for: ','تقدرين تستخدمينه في: ')}{row.source.reuse[locale]}</p>
       </Stop>
