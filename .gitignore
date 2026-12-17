@@ -11,3 +11,19 @@ playwright-report
 !.env.example
 .claude/
 *.log
+
+# local knowledge pipeline
+.venv-knowledge/
+content-inbox/
+__pycache__/
+
+# third-party media with unconfirmed rights — local testing only, never commit
+public/video/
+knowledge/episodes/FNJAN-*/
+knowledge/episodes/ALHANOUF-*/
+knowledge/episodes/SHAY-*/
+src/data/knowledge/*.local.json
+public/knowledge/index.local.json
+
+# Transcription comparisons (clips of media whose rights are unconfirmed) stay local.
+knowledge/compare/

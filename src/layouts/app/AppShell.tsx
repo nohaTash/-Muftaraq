@@ -1,7 +1,8 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { Link, Outlet, useLocation } from 'react-router'
 import { Logo } from '@/components/brand/Logo'
 import { QuickLanguageToggle, QuickThemeToggle } from '@/components/preferences/PreferenceControls'
+import { HomeHeaderActions } from '@/features/home/HomeHeaderActions'
 import { audioEngine } from '@/features/player/audioEngine'
 import { MiniPlayer } from '@/features/player/MiniPlayer'
 import { usePlayer } from '@/features/player/playerStore'
@@ -17,12 +18,25 @@ import { AppNav } from './AppNav'
  * covers, the player always one tap away.
  */
 export function AppShell() {
-  const { pathname } = useLocation()
+  const { pathname, search, hash } = useLocation()
+  const homeReturn = useRef<string>(paths.app.home)
   const hasContent = usePlayer((s) => s.contentId !== null)
   const showMini = hasContent && pathname !== paths.app.player
+  const isHome = pathname === paths.app.home
 
   useEffect(() => {
-    void audioEngine.init()
+    if (isHome) homeReturn.current = paths.app.home + search + hash
+  }, [isHome, search, hash])
+
+  useEffect(() => {
+    const refresh = () => void audioEngine.refreshBalance().catch(() => {})
+    void audioEngine.init().then(refresh, () => {})
+    const balanceTimer = window.setInterval(refresh, 30_000)
+    window.addEventListener('focus', refresh)
+    return () => {
+      window.clearInterval(balanceTimer)
+      window.removeEventListener('focus', refresh)
+    }
   }, [])
 
   return (
@@ -39,13 +53,14 @@ export function AppShell() {
 
       {/* Header */}
       <header className="sticky top-0 z-[var(--mf-z-sticky)] border-b border-line bg-canvas/85 pt-[env(safe-area-inset-top)] backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+        <div className={cn('mx-auto flex h-14 items-center justify-between gap-3 px-4 sm:px-6 lg:px-8', isHome ? 'max-w-7xl' : 'max-w-6xl')}>
           <Link to={paths.welcome} className="rounded-sm lg:invisible">
             <Logo variant="mark" className="h-8" />
           </Link>
           <div className="flex items-center gap-1">
             <QuickLanguageToggle />
             <QuickThemeToggle />
+            {isHome ? <HomeHeaderActions /> : null}
           </div>
         </div>
       </header>
@@ -53,13 +68,14 @@ export function AppShell() {
       <main
         id="main"
         className={cn(
-          'mx-auto max-w-6xl px-4 pt-6 sm:px-6 lg:px-8',
+          'mx-auto px-4 pt-6 sm:px-6 lg:px-8',
+          isHome ? 'max-w-7xl sm:pt-8' : 'max-w-6xl',
           showMini
             ? 'pb-[calc(var(--mf-app-tabbar)+env(safe-area-inset-bottom)+6.5rem)] lg:pb-28'
             : 'pb-[calc(var(--mf-app-tabbar)+env(safe-area-inset-bottom)+2rem)] lg:pb-12',
         )}
       >
-        <Outlet />
+        <Outlet context={homeReturn} />
       </main>
 
       {/* Bottom dock: mini player + (mobile) tab bar */}

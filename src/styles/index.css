@@ -155,7 +155,7 @@
   appearance: none;
   width: 16px;
   height: 16px;
-  margin-top: 4px;
+  margin-top: calc((2.75rem - 16px) / 2);
   border-radius: 9999px;
   background: var(--mf-ink);
   box-shadow: 0 0 0 4px color-mix(in oklab, var(--mf-canvas) 70%, transparent);
@@ -195,4 +195,10 @@
   &:where([dir='rtl'] *) {
     background-image: linear-gradient(270deg, var(--mf-brand-blue), var(--mf-brand-violet), var(--mf-brand-rose));
   }
+}
+
+/* Deep-dive fork node on the progress bar: a soft ring while its range is playing. */
+@keyframes mf-fork-pulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--mf-brand-violet) 45%, transparent); }
+  100% { box-shadow: 0 0 0 10px transparent; }
 }

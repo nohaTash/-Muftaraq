@@ -1,6 +1,14 @@
-import { ScreenScaffold } from '@/components/layout/ScreenScaffold'
+import { PageHeader } from '@/components/layout/PageHeader'
+import { MyKnowledge } from '@/features/knowledge/MyKnowledge'
+import { useT } from '@/hooks/useT'
 
-/** My Knowledge (APP-07): library, deferred, personal graph. */
+/** My Knowledge (APP-07): saved quotes and ideas, notes, links between them, resurfacing. */
 export default function KnowledgePage() {
-  return <ScreenScaffold screenId="APP-07" />
+  const t = useT()
+  return (
+    <div className="flex min-w-0 flex-col gap-8">
+      <PageHeader title={t('screen.APP-07.title')} description={t('screen.APP-07.purpose')} />
+      <MyKnowledge />
+    </div>
+  )
 }

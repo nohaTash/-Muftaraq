@@ -1,3 +1,5 @@
+import type { BranchGraph } from './branching'
+
 /** Text in both languages — used for seed/content data (UI copy lives in src/locales). */
 export interface Bilingual {
   ar: string
@@ -52,6 +54,10 @@ export interface MediaAsset {
   kind: 'licensed'
   durationMs: number
   license: MediaLicense
+  /** Present when `url` is a video (its picture is shown in the player; audio plays everywhere else). */
+  video?: { width: number; height: number }
+  /** 'unconfirmed' = real third-party media used for local testing only — not cleared for publication. */
+  rights?: 'cleared' | 'unconfirmed'
 }
 
 export interface ContentSegment {
@@ -71,12 +77,44 @@ export interface Content {
   type: ContentType
   title: Bilingual
   description: Bilingual
+  /** Optional verified source metadata. Language is a BCP 47 tag. */
+  language?: string
+  originalPublishedAt?: string
+  creator?: Bilingual
+  speaker?: Bilingual
+  subject?: Bilingual
+  overview?: { text: Bilingual; origin: 'editorial' | 'ai' }
+  text?: Bilingual
+  /** Verified platform publication time, separate from the original source date. */
+  platformPublishedAt?: string
+  /** An existing audio asset may be retained in metadata after its playback is restricted. */
+  playbackRestricted?: boolean
   /** null = no authorized audio yet → cannot play. */
   audio: MediaAsset | null
   segments: ContentSegment[]
+  branchGraph?: BranchGraph
+  /** Authored "go deeper" links: while this range plays, suggest a deeper episode on that point. */
+  deepDives?: DeepDive[]
   /**
    * 'fictional' = demo record from spec ch.17 (no audio).
    * 'real' = genuine third-party recording used under its licence — never presented as ours.
    */
   origin: 'fictional' | 'real'
+}
+
+export interface DeepDive {
+  id: string
+  /** Range of this episode where the suggestion applies (ms). */
+  startMs: number
+  endMs: number
+  /** The point discussed, in a few words. */
+  topic: Bilingual
+  /** Why the other episode goes deeper. */
+  reason: Bilingual
+  targetContentId: string
+  targetStartMs: number
+}
+
+export function canPlayContent(content: Content | undefined): content is Content & { audio: MediaAsset } {
+  return Boolean(content?.audio && !content.playbackRestricted)
 }

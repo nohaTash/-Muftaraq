@@ -1,87 +1,78 @@
-import { PageHeader } from '@/components/layout/PageHeader'
-import type { ReactNode } from 'react'
-import { ContentCard } from '@/features/content/ContentCard'
-import { ContentRow } from '@/features/content/ContentRow'
-import { useAllProgress } from '@/features/content/useProgress'
-import { BalanceMeter } from '@/features/player/PlayerBits'
-import { useLocalized } from '@/hooks/useLocalized'
+import { useSearchParams } from 'react-router'
+import { HomeDiscovery } from '@/features/home/HomeDiscovery'
+import { ContinueListening, EditorialShelf, HomeIntro, ProgramIndex } from '@/features/home/HomeEditorial'
+import { PersonalPath } from '@/features/home/PersonalPath'
+import { AssistantEntry, ExploreKnowledge } from '@/features/home/HomeKnowledge'
+import { DeferredExploration } from '@/features/branching/DeferredExploration'
+import { recentlyPublished } from '@/features/home/homeCatalog'
 import { useT } from '@/hooks/useT'
-import { catalogRepository } from '@/services/repositories/catalogRepository'
-import { cn } from '@/utils/cn'
+import { useOnline } from '@/hooks/useOnline'
+import { catalogRepository, normalizeCatalogQuery } from '@/services/repositories/catalogRepository'
+import { canPlayContent, type Content, type Program } from '@/types/media'
 
-// Full class names so Tailwind can find them (it can't see `bg-brand-${tone}`).
-const toneDot = { blue: 'bg-brand-blue', violet: 'bg-brand-violet', rose: 'bg-brand-rose' } as const
+const editorialIds = ['EP-001', 'EP-003', 'EP-005']
 
-/** Horizontal shelf with keyboard-scrollable overflow. */
-function Shelf({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section aria-label={title}>
-      <h2 className="text-h3 text-ink">{title}</h2>
-      <div className="-mx-4 mt-4 flex snap-x gap-4 overflow-x-auto px-4 pb-2 [scrollbar-width:thin] sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0">
-        {children}
-      </div>
-    </section>
-  )
-}
-
-/**
- * Home (APP-01) — Phase 02 scope: daily balance, continue listening (real
- * progress only — new users see no fake history), programs with their episodes.
- * Search, deferred, journeys, recommendations-with-reasons and AI entry arrive
- * with their phases.
- */
 export default function HomePage() {
   const t = useT()
-  const pick = useLocalized()
-  const progress = useAllProgress()
-  const contents = catalogRepository.listContents()
+  const [parameters, setParameters] = useSearchParams()
+  const online = useOnline()
+  const query = parameters.get('q') ?? ''
+  const categoryId = catalogRepository.getCategory(parameters.get('category') ?? '')?.id ?? null
+  const filtering = Boolean(normalizeCatalogQuery(query) || categoryId)
+  // Newest on the platform first, everywhere on Home: programs by their latest episode, episodes by date.
+  const added = (content: Content) => Date.parse(content.platformPublishedAt ?? '') || 0
+  const contents = catalogRepository.listContents().toSorted((a, b) => added(b) - added(a))
+  const latest = (program: Program) => Math.max(0, ...contents.filter((content) => content.programId === program.id).map(added))
+  const programs = catalogRepository.listPrograms().toSorted((a, b) => latest(b) - latest(a))
+  const picks = editorialIds.flatMap((id) => {
+    const content = catalogRepository.getContent(id)
+    return content ? [content] : []
+  })
+  const recent = recentlyPublished(contents).filter(canPlayContent)
 
-  const inProgress = (progress ?? [])
-    .filter((p) => !p.completed && p.positionMs > 0)
-    .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-    .flatMap((p) => {
-      const content = catalogRepository.getContent(p.contentId)
-      // Only content that can still be played (rights/audio may have been withdrawn).
-      return content?.audio ? [{ content, pct: (p.positionMs / Math.max(p.durationMs, 1)) * 100 }] : []
-    })
+  const update = (key: 'q' | 'category', value: string) => {
+    setParameters((current) => {
+      const next = new URLSearchParams(current)
+      if (value) next.set(key, value)
+      else next.delete(key)
+      return next
+    }, { replace: true, preventScrollReset: true })
+  }
 
   return (
-    <div className="flex flex-col gap-12">
-      <div className="flex flex-wrap items-end justify-between gap-6">
-        <PageHeader title={t('screen.APP-01.title')} description={t('screen.APP-01.purpose')} />
-        <BalanceMeter className="w-full max-w-xs" />
-      </div>
-
-      {inProgress.length > 0 ? (
-        <Shelf title={t('home.continue')}>
-          {inProgress.map(({ content, pct }) => (
-            <ContentCard key={content.id} content={content} progressPct={pct} />
-          ))}
-        </Shelf>
-      ) : null}
-
-      <section aria-labelledby="programs-title">
-        <h2 id="programs-title" className="text-h3 text-ink">
-          {t('home.catalog')}
-        </h2>
-        <div className="mt-4 grid gap-x-8 gap-y-8 md:grid-cols-2 xl:grid-cols-3">
-          {catalogRepository.listPrograms().map((program) => (
-            <div key={program.id}>
-              <h3 className="flex items-center gap-2.5 border-b border-line pb-2 text-h4 text-ink">
-                <span aria-hidden="true" className={cn('size-2 rounded-full', toneDot[program.tone])} />
-                {pick(program.title)}
-              </h3>
-              <ul className="mt-2 flex flex-col">
-                {contents
-                  .filter((c) => c.programId === program.id)
-                  .map((c) => (
-                    <ContentRow key={c.id} content={c} />
-                  ))}
-              </ul>
-            </div>
-          ))}
-        </div>
-      </section>
+    <div className="flex min-w-0 flex-col gap-7 pb-5 lg:gap-9">
+      <HomeIntro />
+      {!online ? <p role="status" className="rounded-sm border border-line bg-surface p-3 text-small text-ink-muted">{t('home.offline')}</p> : null}
+      <HomeDiscovery
+        query={query}
+        categoryId={categoryId}
+        categories={catalogRepository.listCategories()}
+        results={filtering ? catalogRepository.searchContents(query, categoryId) : null}
+        onQueryChange={(value) => update('q', value)}
+        onCategoryChange={(id) => update('category', id ?? '')}
+      />
+      {filtering ? null : (
+        <>
+          {/* 1. Just added: every newly published episode, newest first. */}
+          {recent.length ? <EditorialShelf id="home-recent-title" title={t('home.recent')} contents={recent} /> : (
+            <details className="border-y border-line py-1">
+              <summary className="min-h-11 cursor-pointer py-2.5 text-body font-medium text-ink">{t('home.recent')}</summary>
+              <p className="pb-3 text-small text-ink-muted">{t('home.recentUnavailable')}</p>
+            </details>
+          )}
+          {/* 2. Where you are: continue, your own path between episodes, what you kept for later. */}
+          <ContinueListening />
+          <PersonalPath />
+          <div className="grid gap-6 md:grid-cols-2 md:gap-8">
+            <DeferredExploration />
+            <ExploreKnowledge />
+          </div>
+          {/* 3. Everything else: programs (newest first), editorial picks, assistant. */}
+          <ProgramIndex programs={programs} contents={contents} />
+          <EditorialShelf id="home-editorial-title" title={t('home.editorial')} contents={picks} />
+          <AssistantEntry />
+        </>
+      )}
     </div>
   )
 }
