@@ -38,7 +38,7 @@ it('opens both views, filters, searches and creates a linked project', async () 
   expect(await screen.findByText('1200')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('link',{name:'Your next episode ideas'}))
   // One card holds the gap, the archive material and the next steps of the top idea.
-  expect(await screen.findByText('Why this episode?')).toBeInTheDocument()
+  expect(await screen.findByText('Why we suggest this episode')).toBeInTheDocument()
   expect(screen.getByRole('heading',{level:2,name:rows[0].idea.title.en})).toBeInTheDocument()
   const create = await screen.findByRole('button',{name:'Create episode project'})
   await waitFor(()=>expect(create).toBeEnabled())

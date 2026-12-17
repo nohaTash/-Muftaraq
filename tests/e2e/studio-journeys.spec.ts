@@ -55,7 +55,7 @@ test('Opportunity to brief to contributor to reference',async({page})=>{
   await go('مركز الرؤى')
   await expect(page.getByText('1200',{exact:true})).toBeVisible()
   await go('أفكار حلقاتك القادمة')
-  await expect(page.getByText('ليش هذي الحلقة؟',{exact:true})).toBeVisible()
+  await expect(page.getByText('ليش نقترح هذي الحلقة؟',{exact:true})).toBeVisible()
   await expect(page.getByRole('searchbox')).toBeVisible()
   await page.getByText('إنشاء مشروع حلقة').click()
   await go('فتح إعداد الحلقة')

@@ -136,6 +136,10 @@ function Ideas({rows,data}:Props) {
   </div>
 }
 
+function minutesAr(n:number) {
+  return n===1 ? 'دقيقة واحدة' : n===2 ? 'دقيقتين' : n<=10 ? n+' دقائق' : n+' دقيقة'
+}
+
 /** One idea, read as a path: why → archive → where it forks next. */
 function IdeaPath({row,data}:{row:Row;data:Dataset}) {
   const {locale,text} = useLanguage()
@@ -159,40 +163,40 @@ function IdeaPath({row,data}:{row:Row;data:Dataset}) {
         {text('Priority','الأولوية')} {row.score}/100
       </span>
     </div>
+    <p className="mt-1 text-caption text-ink-muted">{text('The higher the priority, the sooner this episode is worth making.','كل ما زادت الأولوية، كانت الحلقة أحق إنك تسوينها قبل غيرها.')}</p>
 
     <ol className="relative mt-6 grid gap-6 ps-10">
       <span aria-hidden="true" className="absolute inset-y-2 start-[13px] w-0.5 rounded-full bg-[linear-gradient(180deg,var(--mf-brand-blue),var(--mf-brand-violet),var(--mf-brand-rose))] opacity-60"/>
 
-      <Stop n={1} title={text('Why this episode?','ليش هذي الحلقة؟')}>
-        <p className="font-semibold text-ink">{row.gap.name[locale]}</p>
+      <Stop n={1} title={text('Why we suggest this episode','ليش نقترح هذي الحلقة؟')}>
+        <p className="text-ink">{text('Your audience wants to hear more about ','جمهورك يبي يسمع أكثر عن ')}<strong>«{row.gap.name[locale]}»</strong></p>
         <div className="mt-3 grid gap-2">
-          <Meter label={text('Audience asking for it','طلب الجمهور')} value={row.demand} tint="var(--violet)"/>
-          <Meter label={text('What you cover today','تغطيتك الحالية')} value={row.coverage} tint="var(--turquoise)"/>
+          <Meter label={text('How much they asked','كم طلبه جمهورك')} value={row.demand} tint="var(--violet)"/>
+          <Meter label={text('How much you covered','كم غطّته حلقاتك')} value={row.coverage} tint="var(--turquoise)"/>
         </div>
         <p className="mt-3 text-small text-ink-muted">{text(
-          row.requests+' of '+row.total+' sessions on this topic asked for it; “'+row.episode.title.en+'” covers it in only '+row.gap.minutes+' minutes.',
-          'طلبته '+row.requests+' جلسة من أصل '+row.total+' في هذا المحور، وتناولته حلقة «'+row.episode.title.ar+'» في '+row.gap.minutes+' دقائق فقط.'
+          'Of '+row.total+' listening sessions on '+data.topics[row.gap.topic].en+' episodes, '+row.requests+' asked for more on this. Your episodes gave it only '+row.gap.minutes+' min, in “'+row.episode.title.en+'”.',
+          'من '+row.total+' جلسة استماع لحلقات «'+data.topics[row.gap.topic].ar+'»، ضغطت '+row.requests+' جلسة «أبغى أكثر» عن هذا الموضوع. وحلقاتك ما تكلّمت عنه إلا '+minutesAr(row.gap.minutes)+' في «'+row.episode.title.ar+'».'
         )}</p>
+        <p className="mt-2 rounded-sm bg-elevated px-3 py-2 text-small font-medium text-ink">{text('High demand, little coverage: a good chance for a new episode.','طلب كبير وتغطية قليلة = فرصة لحلقة جديدة.')}</p>
       </Stop>
 
-      <Stop n={2} title={text('From the archive','من الأرشيف')}>
-        <p className="font-semibold text-ink">{row.source.reuse[locale]}</p>
-        <p className="mt-1 text-small text-ink-muted">
-          <span className="tabular-nums">{row.source.year}</span> · {row.source.title[locale]}
-        </p>
+      <Stop n={2} title={text('Material you already have in the archive','عندك في الأرشيف مادة تفيدك')}>
+        <p className="text-ink">{text('A recording from ','تسجيل من سنة ')}<span className="tabular-nums">{row.source.year}</span>: <strong>«{row.source.title[locale]}»</strong></p>
+        <p className="mt-1 text-small text-ink-muted">{text('Use it for: ','تقدرين تستخدمينه في: ')}{row.source.reuse[locale]}</p>
       </Stop>
 
-      <Stop n={3} title={text('Your idea forks here','من هنا تتفرّع فكرتك')}>
+      <Stop n={3} title={text('Next step: where do you start?','الخطوة الجاية: من وين تبدين؟')}>
         <IdeaFork/>
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="rounded-md border border-line p-3" style={{background:'color-mix(in srgb, var(--peach) 10%, var(--mf-surface))'}}>
-            <p className="text-caption text-ink-muted">{text('Meet the right guest','لاقِ ضيفك المناسب')}</p>
+            <p className="text-caption text-ink-muted">{text('Need someone to talk about it?','تبين ضيف يتكلّم عنه؟')}</p>
             <ButtonLink className="mt-2 w-full" variant="secondary" to={paths.studio.section(DEMO_WORKSPACE_ID,'connect')+'?topic='+row.gap.topic+'&idea='+row.idea.id}>
               {text('Find guests','البحث عن ضيوف')}
             </ButtonLink>
           </div>
           <div className="rounded-md border border-line p-3" style={{background:'color-mix(in srgb, var(--violet) 10%, var(--mf-surface))'}}>
-            <p className="text-caption text-ink-muted">{text('Prepare the episode','جهّز الحلقة')}</p>
+            <p className="text-caption text-ink-muted">{text('Ready? It opens in the Content Workspace with this info.','جاهزة؟ ينفتح لك مشروع في مساحة المحتوى فيه هذي المعلومات.')}</p>
             <div className="mt-2 grid gap-2">
               {error ? <Button onClick={()=>void reload()}>{text('Could not save or load. Retry','تعذر الحفظ أو التحميل. أعد المحاولة')}</Button> :
                 existing ? <><p role="status" className="text-small">{text('Linked project','المشروع المرتبط')} · {existing.title}</p>
