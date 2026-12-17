@@ -52,6 +52,7 @@ function DirectoryView({workspace,initialTopic,idea}:{workspace:string;initialTo
   const [topic,setTopic] = useState(initialTopic)
   const [years,setYears] = useState('')
   const [available,setAvailable] = useState('')
+  const [statusFilter,setStatusFilter] = useState(-1)
   const [modal,setModal] = useState<'view'|'edit'|'new'|null>(null)
   const [id,setId] = useState('')
   const [project,setProject] = useState('')
@@ -118,27 +119,66 @@ function DirectoryView({workspace,initialTopic,idea}:{workspace:string;initialTo
       {!panel && <Button onClick={()=>{setId('');setModal('new')}}><UserPlus className="size-4"/>{t('Add a guest','إضافة ضيف')}</Button>}
     </header>
     {!modal && storageError}
-    {panel==='invitations'? <>
-      {!data.invitations.length && <ButtonLink variant="secondary" to={paths.studio.section(workspace,'connect')}>{t('Choose your first guest','اختر أول ضيف')}</ButtonLink>}
-      {data.invitations.map(inv=>{
-        const person = data.profiles.find(p=>p.id===inv.guest)
-        const disclosure=inv.status===1?releasedFields(workspace,inv.guest,inv.id):undefined
-        return <article key={inv.id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-line bg-surface p-4">
-          <div className="grid min-w-0 gap-1">
-            {person?<button className="text-start font-semibold hover:underline" onClick={()=>view(person)}>{person.name[locale]}</button>:<span>{t('Withdrawn profile','ملف منسحب')}</span>}
-            {disclosure&&<p>{[disclosure.name,disclosure.title].filter(Boolean).join(' · ')}</p>}
-            <p>{projects.find(p=>p.id===inv.project)?.title??inv.project}</p>
-            <p className="text-small break-words">{inv.note}</p>
-            <p className="text-small text-ink-muted">{new Date(inv.date).toLocaleDateString(locale)} · {states[inv.status][locale]}</p>
-          </div>
-          {!inv.status && <div className="flex flex-wrap gap-2">
-            {(inv.guest.startsWith('portal-')?[3]:[1,2,3]).map(status=><Button key={status} size="sm" variant="secondary" onClick={()=>commit({...data,invitations:data.invitations.map(i=>i.id===inv.id?{...i,status}:i)})}>
-              {[ '',t('Simulate acceptance','محاكاة القبول'),t('Simulate decline','محاكاة الرفض'),t('Cancel invitation','إلغاء الدعوة')][status]}
-            </Button>)}
-          </div>}
-        </article>
+    {panel==='invitations'? (!data.invitations.length ?
+      <section className="grid justify-items-start gap-3 rounded-md border border-line bg-surface p-5 shadow-sm">
+        <h2 className="text-h4 font-semibold">{t('No invitations yet','ما فيه دعوات للحين')}</h2>
+        <ol className="grid gap-1 text-small text-ink-muted">
+          <li>1. {t('Pick a guest from the directory','اختاري ضيف من دليل الضيوف')}</li>
+          <li>2. {t('Link them to an episode','اربطيه بحلقة من حلقاتك')}</li>
+          <li>3. {t('Send the invitation: it shows up here with its reply','أرسلي الدعوة، وتطلع هنا مع ردّه')}</li>
+        </ol>
+        <ButtonLink variant="secondary" to={paths.studio.section(workspace,'connect')}>{t('Choose your first guest','اختر أول ضيف')}</ButtonLink>
+      </section> : <>
+      <div role="group" aria-label={t('Status','الحالة')} className="flex flex-wrap gap-2 text-small">
+        {[-1,0,1,2,3].map(s=>{
+          const count = s<0 ? data.invitations.length : data.invitations.filter(i=>i.status===s).length
+          if (s>=0 && !count) return null
+          return <button key={s} type="button" aria-pressed={statusFilter===s} onClick={()=>setStatusFilter(s)}
+            className={'pressable rounded-full border px-3 py-1.5 '+(statusFilter===s?'border-transparent bg-accent-soft font-semibold text-ink':'border-line text-ink-muted hover:bg-elevated')}>
+            {s<0?t('All','الكل'):states[s][locale]} <span className="tabular-nums">· {count}</span>
+          </button>
+        })}
+      </div>
+      {/* One card per episode: who was invited to it, and where each reply stands. */}
+      {[...new Set(data.invitations.map(i=>i.project))].map(projectId=>{
+        const invites = data.invitations.filter(i=>i.project===projectId && (statusFilter<0 || i.status===statusFilter))
+        if (!invites.length) return null
+        const episodeTitle = projects.find(p=>p.id===projectId)?.title ?? invites[0].episodeTitle ?? projectId
+        return <section key={projectId} aria-label={episodeTitle} className="rounded-md border border-line bg-surface p-4 shadow-sm sm:p-5">
+          <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
+            <div className="min-w-0">
+              <p className="text-caption text-ink-muted">{t('Episode','الحلقة')}</p>
+              <h2 className="font-semibold text-ink">{episodeTitle}</h2>
+            </div>
+            <ButtonLink size="sm" variant="ghost" to={production+'?episode='+projectId}>{t('Open episode brief','فتح موجز الحلقة')}</ButtonLink>
+          </header>
+          <ul className="divide-y divide-line">{invites.map(inv=>{
+            const person = data.profiles.find(p=>p.id===inv.guest)
+            const disclosure = inv.status===1 ? releasedFields(workspace,inv.guest,inv.id) : undefined
+            const tone = ['border-warning/40 bg-warning/10 text-warning-ink','border-success/40 bg-success/10 text-success-ink','border-error/40 bg-error/10 text-error-ink','border-line bg-elevated text-ink-muted'][inv.status]
+            return <li key={inv.id} className="flex flex-wrap items-start gap-3 py-3 [overflow-wrap:anywhere]">
+              <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-full bg-accent-soft text-small font-semibold">
+                {person ? person.name[locale].split(/\s+/).slice(0,2).map(w=>w[0]).join(' ') : '—'}
+              </span>
+              <div className="grid min-w-0 flex-1 gap-1">
+                {person ? <button className="text-start font-semibold hover:underline" onClick={()=>view(person)}>{person.name[locale]}</button> : <span className="text-ink-muted">{t('Withdrawn profile','ملف منسحب')}</span>}
+                {disclosure && <p className="text-small">{[disclosure.name,disclosure.title].filter(Boolean).join(' · ')}</p>}
+                {inv.note && <p className="text-small text-ink-muted">«{inv.note}»</p>}
+                <p className="text-caption text-ink-muted">{t('Sent','أُرسلت')} {new Date(inv.date).toLocaleDateString(locale)}</p>
+              </div>
+              <div className="grid justify-items-end gap-2">
+                <span className={'rounded-full border px-3 py-1 text-caption font-semibold '+tone}>{states[inv.status][locale]}</span>
+                {!inv.status && <div className="flex flex-wrap justify-end gap-2">
+                  {(inv.guest.startsWith('portal-')?[3]:[1,2,3]).map(status=><Button key={status} size="sm" variant={status===3?'ghost':'secondary'} onClick={()=>commit({...data,invitations:data.invitations.map(i=>i.id===inv.id?{...i,status}:i)})}>
+                    {[ '',t('Simulate acceptance','محاكاة القبول'),t('Simulate decline','محاكاة الرفض'),t('Cancel invitation','إلغاء الدعوة')][status]}
+                  </Button>)}
+                </div>}
+              </div>
+            </li>
+          })}</ul>
+        </section>
       })}
-    </> : <>
+    </>) : <>
       <div role="group" aria-label={t('Show','عرض')} className="flex w-fit rounded-full border border-line bg-surface p-1 text-small">
         {([[false,t('All guests','كل الضيوف'),data.profiles.length],[true,t('Saved','المحفوظون'),data.shortlist.length]] as const).map(([value,label,count])=>
           <button key={String(value)} type="button" aria-pressed={savedOnly===value} onClick={()=>setSavedOnly(value)}
