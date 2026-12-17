@@ -179,7 +179,7 @@ export const en: Dictionary = {
   'studio.tabHint.gaps': 'Where demand outruns coverage',
   'studio.tabHint.opportunities': 'What your audience needs, and how it becomes an episode',
   'studio.tabHint.insights': 'What the archive can give back',
-  'studio.tabHint.directory': 'Find an expert or guest',
+  'studio.tabHint.directory': 'Find guests and save the right ones',
   'studio.tabHint.shortlist': 'Guests you have saved',
   'studio.tabHint.invitations': 'Invitations and replies',
   'studio.tabHint.library': 'All your episodes in one place',

@@ -41,7 +41,7 @@ it('passes the opportunity topic, links a project, shortlists and manages a simu
   await waitFor(()=>expect(screen.getAllByText('View profile').length).toBeGreaterThan(0))
   fireEvent.click(screen.getAllByText('View profile')[0])
   const dialog=within(await screen.findByRole('dialog'))
-  fireEvent.click(dialog.getByText('Add to shortlist'))
+  fireEvent.click(dialog.getByText('Save guest'))
   const select=await dialog.findByLabelText('Select an episode')
   fireEvent.change(select,{target:{value:project.id}})
   fireEvent.click(dialog.getByText('Link guest to episode'))

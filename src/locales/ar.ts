@@ -193,7 +193,7 @@ export const ar = {
   'studio.tabHint.gaps': 'أين الطلب أكبر من التغطية',
   'studio.tabHint.opportunities': 'ما يحتاجه جمهورك، وكيف يصير حلقة',
   'studio.tabHint.insights': 'ما يُعاد استخدامه من الأرشيف',
-  'studio.tabHint.directory': 'ابحث عن خبير أو ضيف',
+  'studio.tabHint.directory': 'ابحث عن ضيف واحفظ المناسبين',
   'studio.tabHint.shortlist': 'الضيوف الذين حفظتهم',
   'studio.tabHint.invitations': 'الدعوات وردودها',
   'studio.tabHint.library': 'كل حلقاتك في مكان واحد',

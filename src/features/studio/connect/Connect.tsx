@@ -29,7 +29,10 @@ function DirectoryView({workspace,initialTopic,idea}:{workspace:string;initialTo
   const translate = useT()
   const {activeTab} = useStudioLocation()
   const panel = activeTab?.panel
-  const requested = useSearchParams()[0].get('project')
+  const [search] = useSearchParams()
+  const requested = search.get('project')
+  // The shortlist is a filter of the directory, not a separate page.
+  const [savedOnly,setSavedOnly] = useState(search.get('tab')==='shortlist')
   const {projects,loading,error,reload} = useStudioProjects(workspace)
   const [data,setData] = useState(()=>{
     try { return readDirectory(workspace) } catch { return null }
@@ -61,7 +64,7 @@ function DirectoryView({workspace,initialTopic,idea}:{workspace:string;initialTo
   const saved = data.shortlist.includes(id)
   const linked = data.links.some(l=>l.guest===id && l.project===project)
   const invited = data.invitations.some(i=>i.guest===id && i.project===project && i.status<2)
-  const results = data.profiles.filter(p=>(!panel || data.shortlist.includes(p.id)) && matches(p,query,expertise,topic,years,available))
+  const results = data.profiles.filter(p=>(!savedOnly || data.shortlist.includes(p.id)) && matches(p,query,expertise,topic,years,available))
   const storageError = failed && <p role="alert" className="text-error-ink">{t('Local save failed. Check available storage.','تعذر الحفظ محليًا. تحقق من مساحة التخزين.')}</p>
   function commit(next:Directory) {
     try {
@@ -137,6 +140,13 @@ function DirectoryView({workspace,initialTopic,idea}:{workspace:string;initialTo
         </article>
       })}
     </> : <>
+      <div role="group" aria-label={t('Show','عرض')} className="flex w-fit rounded-full border border-line bg-surface p-1 text-small">
+        {([[false,t('All guests','كل الضيوف'),data.profiles.length],[true,t('Saved','المحفوظون'),data.shortlist.length]] as const).map(([value,label,count])=>
+          <button key={String(value)} type="button" aria-pressed={savedOnly===value} onClick={()=>setSavedOnly(value)}
+            className={'pressable inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 '+(savedOnly===value?'studio-step-current font-semibold text-ink':'text-ink-muted hover:text-ink')}>
+            {value && <Bookmark className="size-4" fill="currentColor" aria-hidden="true"/>}{label}<span className="tabular-nums">· {count}</span>
+          </button>)}
+      </div>
       <div className="grid grid-cols-2 items-end gap-2 rounded-md border border-line bg-surface p-3 text-small md:grid-cols-3 xl:grid-cols-[2fr_1fr_1fr_1fr_1fr_auto]">
         <label className="min-w-0">{t('Search guests','البحث عن ضيوف')}
           <input className={field} type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder={t('Name, role or keyword','الاسم أو المهنة أو كلمة')}/>
@@ -147,7 +157,7 @@ function DirectoryView({workspace,initialTopic,idea}:{workspace:string;initialTo
         {filter(t('Availability','التفرغ'),available,setAvailable,availability.map(a=>a[locale]))}
         <Button variant="ghost" onClick={reset}>{t('Reset','إعادة ضبط')}</Button>
       </div>
-      {!results.length && <p role="status">{panel && !data.shortlist.length?t('Bookmark a guest in the directory to start your shortlist.','احفظ ضيفًا من الدليل لبدء قائمتك المختصرة.'):t('No matching profiles.','لا توجد ملفات مطابقة.')}</p>}
+      {!results.length && <p role="status">{savedOnly && !data.shortlist.length?t('No saved guests yet. Tap the bookmark on a guest to save them here.','ما حفظتِ أي ضيف بعد. اضغطي علامة الحفظ على بطاقة الضيف عشان يطلع هنا.'):t('No matching profiles.','لا توجد ملفات مطابقة.')}</p>}
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {results.map(p=>{
           const marked = data.shortlist.includes(p.id)
@@ -158,7 +168,7 @@ function DirectoryView({workspace,initialTopic,idea}:{workspace:string;initialTo
                 {p.name[locale].split(/\s+/).slice(0,2).map(word=>word[0]).join(' ')}
               </span>
               <div className="min-w-0 flex-1"><h2 className="font-semibold">{p.name[locale]}</h2><p className="text-small text-ink-muted">{p.title[locale]}</p></div>
-              <Button variant="ghost" size="sm" aria-label={translate('nav.studio.shortlist')+' · '+p.name[locale]} aria-pressed={marked} onClick={()=>toggle(p.id)}>
+              <Button variant="ghost" size="sm" aria-label={(marked?t('Saved','محفوظ'):t('Save guest','احفظ الضيف'))+' · '+p.name[locale]} aria-pressed={marked} onClick={()=>toggle(p.id)}>
                 <Bookmark className="size-5 text-accent-ink" fill={marked?'currentColor':'none'}/>
               </Button>
             </div>
@@ -185,7 +195,7 @@ function DirectoryView({workspace,initialTopic,idea}:{workspace:string;initialTo
         <p>{t('Collaboration','التعاون')} · {guest.interests||'—'} · {t('Sponsorship','الرعاية')} · {guest.sponsorship||'—'}</p>
         <p className="text-caption">{t('Simulation only. Identity','محاكاة فقط. الهوية')} · {guest.identityDemo?t('Simulated review','مراجعة تجريبية'):t('Unchecked','غير متحققة')} · {t('Qualifications','المؤهلات')} · {guest.qualificationDemo?t('Simulated review','مراجعة تجريبية'):t('Unchecked','غير متحققة')}</p>
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" variant="secondary" onClick={()=>toggle(id)}>{saved?t('Remove from shortlist','إزالة من القائمة'):t('Add to shortlist','إضافة للقائمة المختصرة')}</Button>
+          <Button size="sm" variant="secondary" onClick={()=>toggle(id)}>{saved?t('Remove from saved','إزالة من المحفوظين'):t('Save guest','احفظ الضيف')}</Button>
           {!guest.portal&&<Button size="sm" variant="ghost" onClick={()=>setModal('edit')}>{t('Edit profile','تعديل الملف')}</Button>}
         </div>
         <h3 className="border-t border-line pt-3 font-semibold">{t('Episode projects','مشاريع الحلقات')}</h3>

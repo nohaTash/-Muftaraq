@@ -41,7 +41,7 @@ test.describe('Phase 01 foundation', () => {
       await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible()
       const tabs = name === 'مركز الرؤى' ? ['أفكار حلقاتك القادمة']
         : name === 'مساحة المحتوى' ? ['إعداد الحلقة والبحث']
-        : name === 'مُفترق Connect' ? ['القائمة المختصرة', 'الدعوات'] : []
+        : name === 'مُفترق Connect' ? ['الدعوات'] : []
       for (const tab of tabs) {
         await page.getByRole('link', { name: tab, exact: true }).click()
         await expect(page.getByRole('heading', { level: 1, name: tab })).toBeVisible()

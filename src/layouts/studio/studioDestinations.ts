@@ -31,7 +31,6 @@ export const destinations: Destination[] = [
     section: 'connect', label: 'nav.studio.connect', icon: CircleUser,
     tabs: [
       { section: 'connect', label: 'nav.studio.directory', hint: 'studio.tabHint.directory' },
-      { section: 'connect', label: 'nav.studio.shortlist', hint: 'studio.tabHint.shortlist', panel: 'shortlist' },
       { section: 'connect', label: 'nav.studio.invitations', hint: 'studio.tabHint.invitations', panel: 'invitations' },
     ],
   },
