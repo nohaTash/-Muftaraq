@@ -40,7 +40,7 @@ export const ar = {
   'nav.studio.connect': 'مُفترق Connect',
   'nav.studio.research': 'مختبر البحث',
   'nav.studio.branches': 'محرر التفرّعات',
-  'nav.studio.analytics': 'جمهورك',
+  'nav.studio.analytics': 'أداء حلقاتك',
   'nav.studio.opportunities': 'أفكار حلقاتك القادمة',
   'nav.studio.archive': 'الأرشيف الإعلامي',
   'nav.studio.settings': 'الإعدادات والصلاحيات',
@@ -189,7 +189,7 @@ export const ar = {
   'studio.dashboard.clearFilters': 'مسح المرشحات',
   'studio.dashboard.removeFilter': 'إزالة المرشح',
   // Studio section tabs: one line under each tab
-  'studio.tabHint.analytics': 'من يسمع، وماذا يطلب',
+  'studio.tabHint.analytics': 'اختر حلقة نشرتها وشوف إحصائياتها كاملة',
   'studio.tabHint.gaps': 'أين الطلب أكبر من التغطية',
   'studio.tabHint.opportunities': 'ما يحتاجه جمهورك، وكيف يصير حلقة',
   'studio.tabHint.insights': 'ما يُعاد استخدامه من الأرشيف',

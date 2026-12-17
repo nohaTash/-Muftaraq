@@ -33,7 +33,7 @@ export const en: Dictionary = {
   'nav.studio.connect': 'MUFTARAQ Connect',
   'nav.studio.research': 'Research Lab',
   'nav.studio.branches': 'Branch Editor',
-  'nav.studio.analytics': 'Your audience',
+  'nav.studio.analytics': 'Episode performance',
   'nav.studio.opportunities': 'Your next episode ideas',
   'nav.studio.archive': 'Media Archive',
   'nav.studio.settings': 'Settings & Permissions',
@@ -175,7 +175,7 @@ export const en: Dictionary = {
   'studio.dashboard.clearFilters': 'Clear filters',
   'studio.dashboard.removeFilter': 'Remove filter',
   // Studio section tabs: one line under each tab
-  'studio.tabHint.analytics': 'Who listens, and what they ask for',
+  'studio.tabHint.analytics': 'Pick an episode you published and see all its numbers',
   'studio.tabHint.gaps': 'Where demand outruns coverage',
   'studio.tabHint.opportunities': 'What your audience needs, and how it becomes an episode',
   'studio.tabHint.insights': 'What the archive can give back',

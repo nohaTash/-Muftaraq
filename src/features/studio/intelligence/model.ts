@@ -88,7 +88,8 @@ export function rank(data: Dataset) {
 }
 export type Row = ReturnType<typeof rank>[number]
 
-export function summarize(data:Dataset, start:string, end:string, topic:number) {
+/** Listening stats for a period, optionally narrowed to one topic (index) or one episode (id). */
+export function summarize(data:Dataset, start:string, end:string, topic:number, episodeId:string|null = null) {
   const counts = data.topics.map(()=>0)
   const days = new Map<string,number>()
   for(let d=1;d<=28;d++) {
@@ -97,7 +98,7 @@ export function summarize(data:Dataset, start:string, end:string, topic:number) 
   }
   const sessions = data.sessions.filter(s=>{
     const index = data.episodes.find(e=>e.id===s.episodeId)!.topic
-    if (!days.has(s.date) || (topic>=0 && topic!==index)) return false
+    if (!days.has(s.date) || (topic>=0 && topic!==index) || (episodeId && s.episodeId!==episodeId)) return false
     counts[index]++
     days.set(s.date,days.get(s.date)!+1)
     return true

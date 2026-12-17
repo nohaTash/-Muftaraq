@@ -28,8 +28,14 @@ it('opens both views, filters, searches and creates a linked project', async () 
   const router = createMemoryRouter(routes,{initialEntries:['/studio/WS-DEMO/analytics']})
   render(<RouterProvider router={router}/>)
   expect(await screen.findByText('1200')).toBeInTheDocument()
-  fireEvent.change(screen.getByLabelText('Topic'),{target:{value:'2'}})
+  // One published episode, compared with the average episode.
+  const marathon = data.episodes[0]
+  fireEvent.click(screen.getAllByRole('button',{name:new RegExp(marathon.title.en)})[0])
+  expect(await screen.findByRole('heading',{level:2,name:marathon.title.en})).toBeInTheDocument()
   expect(screen.queryByText('1200')).toBeNull()
+  expect(screen.getAllByText(/Your average episode/).length).toBe(5)
+  fireEvent.click(screen.getByRole('button',{name:'Show all episodes'}))
+  expect(await screen.findByText('1200')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('link',{name:'Your next episode ideas'}))
   // One card holds the gap, the archive material and the next steps of the top idea.
   expect(await screen.findByText('Why this episode?')).toBeInTheDocument()

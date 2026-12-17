@@ -39,7 +39,7 @@ describe('routing', () => {
     ['/studio/WS-001/connect', /^دليل الضيوف/],
     ['/studio/WS-001/research', 'إعداد الحلقة والبحث'],
     ['/studio/WS-001/branches', 'إعداد الحلقة والبحث'],
-    ['/studio/WS-002/analytics', 'جمهورك'],
+    ['/studio/WS-002/analytics', 'أداء حلقاتك'],
     ['/studio/WS-002/opportunities', 'أفكار حلقاتك القادمة'],
     // The archive tab folded into the ideas view; its old URL still lands there.
     ['/studio/WS-001/archive', 'أفكار حلقاتك القادمة'],
@@ -90,7 +90,7 @@ describe('routing', () => {
   it('workspace switcher keeps the current section', async () => {
     const user = userEvent.setup()
     const router = renderAt('/studio/WS-001/analytics')
-    await heading('جمهورك')
+    await heading('أداء حلقاتك')
     // Desktop sidebar switcher (drawer is closed so only one exists).
     await user.click(screen.getByRole('button', { expanded: false, name: /آفاق المعرفة/ }))
     await user.click(await screen.findByRole('link', { name: /مدار ميديا/ }))
