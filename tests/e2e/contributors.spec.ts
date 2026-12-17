@@ -121,11 +121,10 @@ test('mobile Arabic, expiry, international option and themes',async({page})=>{
   await expect(page.locator('html')).toHaveAttribute('data-theme','light')
   await expect(page.getByRole('heading',{level:1})).toBeInViewport()
 })
-test('mobile opt-in from Studio and return to personal space',async({page})=>{
+// The portal entry moves to the listener app (outside Studio), so this opens it directly.
+test('mobile opt-in from the portal and return to personal space',async({page})=>{
   await page.setViewportSize({width:360,height:780})
-  await page.goto(studio)
-  await page.getByRole('link',{name:'Contributor portal'}).click()
-  await expect(page).toHaveURL(/connect\/join$/)
+  await page.goto(join)
   await click(page,'Join the MUFTARAQ expert community')
   await click(page,'International contributor without Saudi ID')
   await click(page,'Simulate approval')

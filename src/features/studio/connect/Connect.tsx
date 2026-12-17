@@ -115,8 +115,7 @@ function DirectoryView({workspace,initialTopic,idea}:{workspace:string;initialTo
         <h1 className="text-h3 font-semibold">{title} · {panel==='invitations'?data.invitations.length:results.length}</h1>
         <p className="mt-1 text-small text-ink-muted">{demo && translate('studio.demoFictional')+' · '}{simulated}</p>
       </div>
-      {!panel && <ButtonLink variant="secondary" to="/connect/join">{t('Contributor portal','بوابة المساهمين')}</ButtonLink>}
-      {!panel && <Button onClick={()=>{setId('');setModal('new')}}><UserPlus className="size-4"/>{t('Register voluntarily','التسجيل الطوعي')}</Button>}
+      {!panel && <Button onClick={()=>{setId('');setModal('new')}}><UserPlus className="size-4"/>{t('Add a guest','إضافة ضيف')}</Button>}
     </header>
     {!modal && storageError}
     {panel==='invitations'? <>
@@ -181,7 +180,7 @@ function DirectoryView({workspace,initialTopic,idea}:{workspace:string;initialTo
         })}
       </div>
     </>}
-    {modal && <Modal key={modal} title={modal==='new'?t('Register voluntarily','التسجيل الطوعي'):modal==='edit'?t('Edit profile','تعديل الملف'):guest!.name[locale]} close={()=>setModal(null)}>
+    {modal && <Modal key={modal} title={modal==='new'?t('Add a guest','إضافة ضيف'):modal==='edit'?t('Edit profile','تعديل الملف'):guest!.name[locale]} close={()=>setModal(null)}>
       {storageError}
       {modal!=='view' ? <ProfileForm profile={guest} save={p=>{
         if(commit({...data,profiles:[p,...data.profiles.filter(x=>x.id!==p.id)]})) {

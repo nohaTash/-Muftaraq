@@ -56,7 +56,7 @@ it('passes the opportunity topic, links a project, shortlists and manages a simu
 })
 it('saves an opt-in profile and edits it',async()=>{
   openRoute('connect')
-  fireEvent.click(await screen.findByText('Register voluntarily'))
+  fireEvent.click(await screen.findByText('Add a guest'))
   const dialog=within(await screen.findByRole('dialog'))
   for(const name of ['Full name','Professional title','Qualifications','Discussion topics','Languages','Years of experience']) {
     fireEvent.change(dialog.getByLabelText(name),{target:{value:name==='Years of experience'?'8':'Sample'}})
