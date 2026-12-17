@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { ArrowLeft, ArrowRight, CircleCheck, Clock, Headphones, Timer, Users } from 'lucide-react'
+import { ArrowLeft, ArrowRight, CircleCheck, Clock, Headphones, Mic, Timer, Users } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { DEMO_WORKSPACE_ID } from '@/data/seed/studioDemo'
 import type { Locale } from '@/locales/types'
@@ -139,13 +139,16 @@ function EpisodePicker({data,locale,selected,onPick,start,end}:{data:Dataset;loc
   const count = (id:string) => data.sessions.filter(s=>s.episodeId===id && s.date>=start && s.date<=end).length
   const item = 'pressable flex items-center justify-between gap-2 rounded-sm border px-3 py-2 text-start text-small'
   return <Panel title={t('Choose an episode','اختر حلقة')}
-    description={t('Pick an episode you published to see all of its numbers, or view all your episodes together.','اختر حلقة نشرتها لتشوف إحصائياتها كاملة، أو اعرض كل حلقاتك معًا.')}
+    description={t('Your episodes grouped by program. Pick one to see all of its numbers, or view all of them together.','حلقاتك مقسومة حسب البرنامج. اختر حلقة لتشوف إحصائياتها كاملة، أو اعرض كل حلقاتك معًا.')}
     action={<button type="button" aria-pressed={selected===null} onClick={()=>onPick(null)}
       className={cn(item,'shrink-0',selected===null?'border-transparent bg-accent-soft font-semibold text-ink':'border-line text-ink-muted hover:bg-elevated')}>
       {t('All episodes','كل الحلقات')}
     </button>}>
     <div className="grid gap-4 md:grid-cols-3">{data.programs.map(program=><div key={program.id}>
-      <h3 className="mb-2 text-small font-semibold text-ink-muted">{program.name[locale]}</h3>
+      <h3 className="mb-2 flex items-center gap-1.5 text-small font-semibold text-ink">
+        <Mic className="size-4 text-ink-muted" aria-hidden="true"/>
+        <span className="text-ink-muted font-normal">{t('Program:','برنامج:')}</span>{program.name[locale]}
+      </h3>
       <ul className="grid gap-1.5">{data.episodes.filter(e=>e.programId===program.id).map(e=><li key={e.id}>
         <button type="button" aria-pressed={selected===e.id} onClick={()=>onPick(e.id)}
           className={cn(item,'w-full',selected===e.id?'studio-step-current border-transparent font-semibold text-ink':'border-line text-ink hover:bg-elevated')}>
