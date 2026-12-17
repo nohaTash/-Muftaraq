@@ -23,24 +23,37 @@ it('reproduces the linked snapshot, ranking and filtered listening events', () =
   expect(filtered.count).toBe(data.sessions.filter(s=>s.date>='2026-11-10' && s.date<='2026-11-17' && ['episode-4','episode-5'].includes(s.episodeId)).length)
 })
 
-it('opens all four tabs, filters, searches and creates a linked project', async () => {
+it('opens both views, filters, searches and creates a linked project', async () => {
   usePreferences.setState({locale:'en'})
   const router = createMemoryRouter(routes,{initialEntries:['/studio/WS-DEMO/analytics']})
   render(<RouterProvider router={router}/>)
   expect(await screen.findByText('1200')).toBeInTheDocument()
   fireEvent.change(screen.getByLabelText('Topic'),{target:{value:'2'}})
   expect(screen.queryByText('1200')).toBeNull()
-  fireEvent.click(screen.getByRole('link',{name:'Knowledge Gaps'}))
-  expect(await screen.findByText('Evidence')).toBeInTheDocument()
-  fireEvent.click(screen.getByText(rows[0].idea.title.en))
+  fireEvent.click(screen.getByRole('link',{name:'Your next episode ideas'}))
+  // One card holds the gap, the archive material and the next steps of the top idea.
+  expect(await screen.findByText('Why this episode?')).toBeInTheDocument()
+  expect(screen.getByRole('heading',{level:2,name:rows[0].idea.title.en})).toBeInTheDocument()
   const create = await screen.findByRole('button',{name:'Create episode project'})
   await waitFor(()=>expect(create).toBeEnabled())
   fireEvent.click(create)
   expect(await screen.findByText(/Linked project/)).toBeInTheDocument()
-  fireEvent.click(screen.getByRole('link',{name:'Archive Insights'}))
-  fireEvent.change(await screen.findByRole('searchbox'),{target:{value:'2002'}})
-  expect(screen.getByText(/Historical timeline · 1/)).toBeInTheDocument()
+  fireEvent.change(screen.getByRole('searchbox'),{target:{value:'2002'}})
+  const match = rows.find(r=>r.source.year===2002)!
+  expect(screen.getByRole('heading',{level:2,name:match.idea.title.en})).toBeInTheDocument()
+  expect(screen.getAllByRole('link',{name:/\/100/})).toHaveLength(1)
   expect(await repo.list('WS-001')).toEqual([])
+})
+
+it('old gap and archive links open the matching idea', async () => {
+  usePreferences.setState({locale:'en'})
+  const record = rows[3].source.id
+  const router = createMemoryRouter(routes,{initialEntries:['/studio/WS-DEMO/archive?record='+record]})
+  render(<RouterProvider router={router}/>)
+  expect(await screen.findByRole('heading',{level:2,name:rows[3].idea.title.en})).toBeInTheDocument()
+  expect(router.state.location.pathname).toBe('/studio/WS-DEMO/opportunities')
+  await router.navigate('/studio/WS-DEMO/analytics?tab=gaps&gap='+rows[5].gap.id)
+  expect(await screen.findByRole('heading',{level:2,name:rows[5].idea.title.en})).toBeInTheDocument()
 })
 
 it('prevents duplicate and cross-workspace links, preserving edits', async ()=>{

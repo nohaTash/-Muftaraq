@@ -8,7 +8,7 @@ export function useStudioLocation() {
   const { workspaceId } = useParams()
   const { pathname, search } = useLocation()
   const raw = pathname.split('/')[3]
-  const segment = ['research','branches'].includes(raw) || (raw==='content' && ['knowledge','review','publishing'].includes(new URLSearchParams(search).get('tab')??'')) ? 'production' : raw
+  const segment = raw==='archive' ? 'opportunities' : ['research','branches'].includes(raw) || (raw==='content' && ['knowledge','review','publishing'].includes(new URLSearchParams(search).get('tab')??'')) ? 'production' : raw
   const destination = destinations.find((item) =>
     item.section === segment || item.tabs.some((tab) => tab.section === segment),
   ) ?? destinations[0]!

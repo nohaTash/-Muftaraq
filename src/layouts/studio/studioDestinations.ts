@@ -23,9 +23,7 @@ export const destinations: Destination[] = [
     section: 'analytics', label: 'nav.studio.hub', icon: ChartLine,
     tabs: [
       { section: 'analytics', label: 'nav.studio.analytics', hint: 'studio.tabHint.analytics' },
-      { section: 'analytics', label: 'nav.studio.gaps', hint: 'studio.tabHint.gaps', panel: 'gaps' },
       { section: 'opportunities', label: 'nav.studio.opportunities', hint: 'studio.tabHint.opportunities' },
-      { section: 'archive', label: 'nav.studio.insights', hint: 'studio.tabHint.insights' },
     ],
   },
   {

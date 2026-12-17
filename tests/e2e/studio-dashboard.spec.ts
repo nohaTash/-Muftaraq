@@ -35,8 +35,8 @@ test('the welcome map introduces the three Studio sections by their sidebar name
   await expect(page).toHaveURL(/\/studio\/WS-DEMO\/connect$/)
   await page.goBack()
 
-  await page.getByRole('link', { name: 'الفجوات المعرفية', exact: true }).click()
-  await expect(page).toHaveURL(/\/studio\/WS-DEMO\/analytics\?tab=gaps$/)
+  await page.getByRole('link', { name: 'أفكار حلقاتك القادمة', exact: true }).click()
+  await expect(page).toHaveURL(/\/studio\/WS-DEMO\/opportunities$/)
   await page.goBack()
 
   await page.getByRole('link', { name: 'ادخل مساحة المحتوى' }).click()

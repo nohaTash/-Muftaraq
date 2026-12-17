@@ -30,7 +30,7 @@ test.describe('Phase 01 foundation', () => {
     await page.goto('/studio/WS-001/overview')
     const mobile = info.project.name.startsWith('mobile') || isMobile
     for (const [name, title] of [
-      ['مركز الرؤى', 'تحليلات الجمهور'],
+      ['مركز الرؤى', 'جمهورك'],
       ['مُفترق Connect', 'دليل الضيوف'],
       ['مساحة المحتوى', 'مكتبة الحلقات'],
       ['الإعدادات', 'الإعدادات والصلاحيات'],
@@ -38,7 +38,7 @@ test.describe('Phase 01 foundation', () => {
       if (mobile) await page.getByRole('button', { name: 'فتح القائمة' }).click()
       await page.getByRole('link', { name, exact: true }).first().click()
       await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible()
-      const tabs = name === 'مركز الرؤى' ? ['الفجوات المعرفية', 'فرص المحتوى', 'رؤى الأرشيف']
+      const tabs = name === 'مركز الرؤى' ? ['أفكار حلقاتك القادمة']
         : name === 'مساحة المحتوى' ? ['إعداد الحلقة والبحث']
         : name === 'مُفترق Connect' ? ['القائمة المختصرة', 'الدعوات'] : []
       for (const tab of tabs) {

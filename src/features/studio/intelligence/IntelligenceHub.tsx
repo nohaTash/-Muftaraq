@@ -1,5 +1,6 @@
-import { useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { useState, type ReactNode } from 'react'
+import { Link, Navigate, useLocation, useSearchParams } from 'react-router'
+import { ArrowLeft, ArrowRight, Search } from 'lucide-react'
 import { Button, ButtonLink } from '@/components/ui/Button'
 import { DEMO_WORKSPACE_ID } from '@/data/seed/studioDemo'
 import { useT } from '@/hooks/useT'
@@ -11,12 +12,21 @@ import { useStudioProjects } from '../production/useStudioProjects'
 import { Audience } from './Audience'
 import { loadDemo, rank, type Dataset, type Row } from './model'
 
-const route = (section:'analytics'|'opportunities'|'archive'|'production') => paths.studio.section(DEMO_WORKSPACE_ID,section)
+/**
+ * Insights Hub — two views instead of four:
+ *  1. Your audience: who listens and what they ask for.
+ *  2. Your next episode ideas: each idea read as one path —
+ *     why (the knowledge gap) → the idea → what the archive offers → where it forks next.
+ * Gaps, ideas and archive records are one-to-one in the data, so they live on one card.
+ * Old links (?tab=gaps&gap=…, /archive?record=…) open the matching idea.
+ */
+const route = (section:'analytics'|'opportunities'|'production') => paths.studio.section(DEMO_WORKSPACE_ID,section)
 const ideaUrl = (row:Row) => route('opportunities')+'?idea='+row.idea.id
-const gapUrl = (row:Row) => route('analytics')+'?tab=gaps&gap='+row.gap.id
-const archiveUrl = (row:Row) => route('archive')+'?record='+row.source.id
-const link = 'text-accent-ink underline underline-offset-4'
-const option = 'block w-full rounded-sm border border-line p-3 text-start hover:bg-elevated aria-current:bg-accent-soft'
+
+/** True on the retired /archive URL (useStudioLocation folds it into the ideas tab). */
+function useArchiveUrl() {
+  return useLocation().pathname.split('/')[3]==='archive'
+}
 
 function useLanguage() {
   const locale = usePreferences(s=>s.locale)
@@ -25,13 +35,18 @@ function useLanguage() {
 
 export default function IntelligenceHub() {
   const {workspaceId,activeTab} = useStudioLocation()
+  const [params] = useSearchParams()
+  const archiveUrl = useArchiveUrl()
   const {text} = useLanguage()
   const t = useT()
+  // Retired tabs fold into the ideas view.
+  if (workspaceId !== DEMO_WORKSPACE_ID && (archiveUrl || params.get('tab')==='gaps'))
+    return <Navigate replace to={paths.studio.section(workspaceId,'opportunities')}/>
   return <div className="flex flex-col gap-4">
     <h1 className="text-h3 font-semibold">{t(activeTab!.label)}</h1>
     {workspaceId === DEMO_WORKSPACE_ID ? <Demo/> :
       <Panel title={text('No listening data in this workspace','لا توجد بيانات استماع في مساحة العمل')}>
-        <ButtonLink to={route(activeTab!.section==='archive'?'archive':activeTab!.section==='opportunities'?'opportunities':'analytics')+(activeTab?.panel==='gaps'?'?tab=gaps':'')}>
+        <ButtonLink to={route(activeTab!.section==='opportunities'?'opportunities':'analytics')}>
           {text('Explore fictional demo','استكشاف العرض التجريبي الخيالي')}
         </ButtonLink>
       </Panel>}
@@ -39,90 +54,92 @@ export default function IntelligenceHub() {
 }
 
 function Demo() {
-  const {section,activeTab} = useStudioLocation()
+  const {section} = useStudioLocation()
+  const [params] = useSearchParams()
+  const archiveUrl = useArchiveUrl()
   const {locale,text} = useLanguage()
   const [data] = useState(()=>loadDemo(DEMO_WORKSPACE_ID))
   const rows = rank(data)
+
+  if (archiveUrl || params.get('tab')==='gaps') {
+    const idea = archiveUrl
+      ? data.archive.find(a=>a.id===params.get('record'))?.ideaId
+      : data.opportunities.find(o=>o.gapId===params.get('gap'))?.id
+    return <Navigate replace to={route('opportunities')+(idea?'?idea='+idea:'')}/>
+  }
+
   return <>
     <p className="self-start rounded-full border border-warning/40 bg-warning/10 px-3 py-1 text-caption font-medium text-warning-ink">
-      {text('Fictional demo · Synthetic sessions, November 1–28, 2026 · 3 programs, 12 episodes','عرض خيالي · جلسات محاكاة من ١ إلى ٢٨ نوفمبر ٢٠٢٦ · ٣ برامج و١٢ حلقة')}
+      {text('Fictional demo · Synthetic sessions, November 1–28, 2026 · 3 programs, 12 episodes','عرض خيالي · جلسات محاكاة من 1 إلى 28 نوفمبر 2026 · 3 برامج و12 حلقة')}
     </p>
-    {section==='archive'? <Archive rows={rows} data={data}/> :
-      section==='opportunities'? <Ideas rows={rows} data={data}/> :
-      activeTab?.panel==='gaps'? <Gaps rows={rows} data={data}/> : <Audience data={data} locale={locale}/>}
+    {section==='opportunities' ? <Ideas rows={rows} data={data}/> : <>
+      <Audience data={data} locale={locale}/>
+      <NextIdeasBridge top={rows[0]!}/>
+    </>}
   </>
+}
+
+/** Ends the audience view by pointing at what it means: the ideas it produced. */
+function NextIdeasBridge({top}:{top:Row}) {
+  const {locale,text} = useLanguage()
+  const Arrow = locale==='ar' ? ArrowLeft : ArrowRight
+  return <Link to={route('opportunities')} className="studio-step-current pressable flex flex-wrap items-center gap-3 rounded-md p-4 hover:shadow-md">
+    <span className="min-w-0 flex-1">
+      <span className="block text-small text-ink-muted">{text('What this means for your next episode','ماذا يعني هذا لحلقتك القادمة؟')}</span>
+      <span className="mt-1 block text-body font-semibold text-ink">
+        {text('Your audience asks most about ','أكثر ما يطلبه جمهورك ولم تغطّه بعد: ')}«{top.gap.name[locale]}»
+      </span>
+    </span>
+    <span className="inline-flex items-center gap-2 text-small font-semibold text-accent-ink">
+      {text('See your next episode ideas','شوف أفكار حلقاتك القادمة')}<Arrow className="size-4" aria-hidden="true"/>
+    </span>
+  </Link>
 }
 
 type Props = {rows:Row[];data:Dataset}
 
-function Evidence({row}:{row:Row}) {
-  const {locale,text} = useLanguage()
-  return <div className="space-y-2 text-small">
-    <h3 className="text-body font-semibold">{row.gap.name[locale]}</h3>
-    <p>{text(
-      row.requests+' of '+row.total+' topic sessions requested this subject ('+row.demand+'%). Only '+row.gap.minutes+' minutes cover it in “'+row.episode.title.en+'”, or '+row.coverage+'% of topic airtime.',
-      'طلبت '+row.requests+' جلسة من أصل '+row.total+' هذا الموضوع ('+row.demand+'٪). تناولته حلقة «'+row.episode.title.ar+'» لمدة '+row.gap.minutes+' دقائق فقط، أي '+row.coverage+'٪ من زمن المحور.'
-    )}</p>
-    <p className="font-medium">{text('Unmet demand','الفارق بين الطلب والتغطية')} · {row.demand-row.coverage} {text('percentage points','نقطة مئوية')}</p>
-  </div>
-}
-
-function Gaps({rows,data}:Props) {
-  const {locale,text} = useLanguage()
-  const [params] = useSearchParams()
-  const selected = rows.find(r=>r.gap.id===params.get('gap'))
-  const positions = [[18,17],[82,80],[50,12],[82,23],[50,86],[18,72]]
-  const [focus,setFocus] = useState<number|null>(null)
-  const connected = rows.filter(r=>focus===null || r.gap.topic===focus || r.gap.related===focus)
-  const current = selected && connected.includes(selected) ? selected : connected[0]
-  return <div className="grid items-start gap-4 xl:grid-cols-2">
-    <Panel title={text('Demand vs. coverage','الطلب مقابل التغطية')} description={text('Share of topic sessions requesting more vs. share of topic airtime.','نسبة الجلسات التي طلبت المزيد مقابل نسبة وقت المحتوى.')}>
-      <div className="grid grid-cols-[2fr_1fr_1fr] gap-2 pb-2 text-small font-semibold">
-        <span>{text('Subject','الموضوع')}</span><span>{text('Demand','الطلب')}</span><span>{text('Coverage','التغطية')}</span>
-      </div>
-      {connected.map(row=><Link key={row.gap.id} to={gapUrl(row)} aria-current={current===row}
-        className="grid grid-cols-[2fr_1fr_1fr] items-center gap-2 rounded-sm py-2 text-small hover:bg-elevated aria-current:bg-accent-soft">
-        <span>{row.gap.name[locale]}</span>
-        {[row.demand,row.coverage].map((value,i)=><span key={i} className="rounded-sm p-2 text-center" style={{background:'color-mix(in srgb, var('+(i?'--turquoise':'--violet')+') '+(10+value*.4)+'%, var(--mf-surface))'}}>{value}%</span>)}
-      </Link>)}
-    </Panel>
-    <div className="grid gap-4">
-      <Panel title={text('Topic relationships','ترابط المواضيع')} description={text('Select a topic to isolate shared gaps. Line weight reflects requests.','اختر موضوعًا لعرض الفجوات المشتركة. سمك الخط يعكس عدد الطلبات.')}>
-        <div dir="ltr" className="relative h-56">
-          <svg aria-hidden="true" className="absolute size-full" viewBox="0 0 100 100" preserveAspectRatio="none">
-            <defs>
-              <linearGradient id="gap-link" x1="0" y1="0" x2="100" y2="0" gradientUnits="userSpaceOnUse">
-                <stop offset="0" stopColor="var(--mf-brand-blue)"/><stop offset="0.5" stopColor="var(--mf-brand-violet)"/><stop offset="1" stopColor="var(--mf-brand-rose)"/>
-              </linearGradient>
-            </defs>
-            {/* Curved paths, like the forks elsewhere; the selected gap glows in the brand gradient. */}
-            {connected.map(row=>{
-              const [x1,y1]=positions[row.gap.topic], [x2,y2]=positions[row.gap.related]
-              const bend=((x2-x1)+(y2-y1))*0.18
-              return <path key={row.gap.id} d={`M${x1} ${y1} Q${(x1+x2)/2+bend} ${(y1+y2)/2-bend} ${x2} ${y2}`} fill="none"
-                stroke={row===current?'url(#gap-link)':'var(--mf-line-strong)'} opacity={row===current?1:0.45} strokeLinecap="round"
-                vectorEffect="non-scaling-stroke" strokeWidth={(row===current?2:1)+row.requests/35}/>
-            })}
-          </svg>
-          {data.topics.map((name,i)=><button key={i} aria-pressed={focus===i}
-            onClick={()=>setFocus(focus===i?null:i)} style={{left:positions[i][0]+'%',top:positions[i][1]+'%'}}
-            className={'absolute max-w-[33%] -translate-x-1/2 -translate-y-1/2 rounded-full border px-3 py-1.5 text-caption font-semibold shadow-sm transition-colors '+
-              (current && (current.gap.topic===i||current.gap.related===i) ? 'border-brand-violet bg-surface text-ink' : 'border-line bg-surface text-ink-muted')+
-              ' aria-pressed:brand-path aria-pressed:border-transparent aria-pressed:text-white'}>{name[locale]}</button>)}
-        </div>
-      </Panel>
-      <Panel title={text('Evidence','الأدلة')}>
-        <Evidence row={current}/>
-        <Link className={link} to={ideaUrl(current)}>{current.idea.title[locale]}</Link>
-      </Panel>
-    </div>
-  </div>
-}
-
 function Ideas({rows,data}:Props) {
   const {locale,text} = useLanguage()
   const [params] = useSearchParams()
-  const row = rows.find(r=>r.idea.id===params.get('idea')) ?? rows[0]
+  const [query,setQuery] = useState('')
+  const q = query.trim().toLowerCase()
+  const visible = rows.filter(r=>!q || [r.idea.title,r.gap.name,r.source.title,r.program.name,r.episode.title,data.topics[r.gap.topic]]
+    .flatMap(name=>[name.ar,name.en]).concat(String(r.source.year)).join(' ').toLowerCase().includes(q))
+  const row = visible.find(r=>r.idea.id===params.get('idea')) ?? visible[0]
+
+  return <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+    <Panel title={text('Ranked by what your audience needs','مرتّبة حسب حاجة جمهورك')}
+      description={text('Priority = 50% audience demand + 30% missing coverage + 20% audience size.','الأولوية = 50٪ طلب الجمهور + 30٪ نقص التغطية + 20٪ حجم الجمهور.')}>
+      <label className="relative mb-3 block">
+        <span className="sr-only">{text('Search ideas, topics and archive','ابحث في الأفكار والمواضيع والأرشيف')}</span>
+        <Search aria-hidden="true" className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-ink-muted"/>
+        <input type="search" value={query} onChange={e=>setQuery(e.target.value)}
+          placeholder={text('Search ideas, topics, programs or archive','ابحث في الأفكار أو المواضيع أو البرامج أو الأرشيف')}
+          className="block min-h-11 w-full rounded-sm border border-line bg-surface ps-9 pe-3 text-small"/>
+      </label>
+      {!visible.length ? <p role="status" className="rounded-sm bg-elevated p-3 text-small text-ink-muted">{text('No matching ideas','لا توجد أفكار مطابقة')}</p> :
+        <ol className="grid gap-2">{visible.map(item=><li key={item.idea.id}>
+          <Link to={ideaUrl(item)} aria-current={item===row}
+            className="block rounded-sm border border-line p-3 text-start hover:bg-elevated aria-current:border-transparent aria-current:bg-accent-soft">
+            <span className="flex items-baseline gap-2">
+              <span className="text-caption font-semibold text-ink-muted tabular-nums">{rows.indexOf(item)+1}</span>
+              <span className="flex-1 font-medium text-ink">{item.idea.title[locale]}</span>
+              <span className="font-semibold tabular-nums">{item.score}<span className="text-caption font-normal text-ink-muted">/100</span></span>
+            </span>
+            <span className="mt-1 block text-caption text-ink-muted">{data.topics[item.gap.topic][locale]} · {item.gap.name[locale]}</span>
+            <span aria-hidden="true" className="mt-2 block h-1.5 overflow-hidden rounded-full bg-elevated">
+              <span className="brand-path block h-full rounded-full" style={{width:item.score+'%'}}/>
+            </span>
+          </Link>
+        </li>)}</ol>}
+    </Panel>
+    {row ? <IdeaPath row={row} data={data}/> : null}
+  </div>
+}
+
+/** One idea, read as a path: why → archive → where it forks next. */
+function IdeaPath({row,data}:{row:Row;data:Dataset}) {
+  const {locale,text} = useLanguage()
   const {projects,loading,error,create,reload} = useStudioProjects(DEMO_WORKSPACE_ID)
   const [saving,setSaving] = useState(false)
   const existing = projects.find(p=>p.opportunityId===row.idea.id)
@@ -134,30 +151,39 @@ function Ideas({rows,data}:Props) {
     } catch { /* The repository hook presents a retry action below. */ }
     finally { setSaving(false) }
   }
-  return <div className="grid items-start gap-4 lg:grid-cols-2">
-    <Panel title={text('Ranked episode ideas','أفكار الحلقات حسب الأولوية')} description={text('Score = 50% demand + 30% uncovered airtime + 20% audience share.','الدرجة = ٥٠٪ الطلب + ٣٠٪ زمن المحتوى غير المغطى + ٢٠٪ حصة الجمهور.')}>
-      <div className="grid gap-2">{rows.map((item,i)=><Link key={item.idea.id} className={option} aria-current={item===row} to={ideaUrl(item)}>
-        <span className="flex items-baseline gap-2">
-          <span className="text-caption font-semibold text-ink-muted tabular-nums">{i+1}</span>
-          <span className="flex-1 font-medium text-ink">{item.idea.title[locale]}</span>
-          <span className="font-semibold tabular-nums">{item.score}<span className="text-caption font-normal text-ink-muted">/100</span></span>
-        </span>
-        {/* Score as a stretch of the brand path */}
-        <span aria-hidden="true" className="mt-2 block h-1.5 overflow-hidden rounded-full bg-elevated">
-          <span className="brand-path block h-full rounded-full" style={{width:item.score+'%'}}/>
-        </span>
-      </Link>)}</div>
-    </Panel>
-    <Panel title={row.idea.title[locale]} description={row.program.name[locale]+' · '+data.topics[row.gap.topic][locale]}>
-      <div className="grid justify-items-start gap-4">
-        <Evidence row={row}/>
-        <p>{text('Audience share','حصة الجمهور')} · {row.interest}%</p>
-        <Link className={link} to={gapUrl(row)}>{text('Inspect gap','عرض الفجوة')}</Link>
-        <Link className={link} to={archiveUrl(row)}>{row.source.reuse[locale]} · {row.source.title[locale]}</Link>
-      </div>
-      {/* The idea's next step forks in two: a guest (Connect) or the episode itself (Workspace). */}
-      <div className="mt-5 border-t border-line pt-4">
-        <p className="text-small font-semibold text-ink">{text('Your idea forks here','من هنا تتفرّع فكرتك')}</p>
+
+  return <section aria-labelledby="idea-title" className="rounded-md border border-line bg-surface p-4 shadow-sm sm:p-6 lg:sticky lg:top-[calc(var(--mf-studio-topbar)+1rem)]">
+    <p className="text-caption font-medium text-ink-muted">{row.program.name[locale]} · {data.topics[row.gap.topic][locale]}</p>
+    <div className="mt-1 flex flex-wrap items-start justify-between gap-3">
+      <h2 id="idea-title" className="text-h2 text-ink">{row.idea.title[locale]}</h2>
+      <span className="studio-step-current rounded-full px-3 py-1 text-small font-semibold tabular-nums">
+        {text('Priority','الأولوية')} {row.score}/100
+      </span>
+    </div>
+
+    <ol className="relative mt-6 grid gap-6 ps-10">
+      <span aria-hidden="true" className="absolute inset-y-2 start-[13px] w-0.5 rounded-full bg-[linear-gradient(180deg,var(--mf-brand-blue),var(--mf-brand-violet),var(--mf-brand-rose))] opacity-60"/>
+
+      <Stop n={1} title={text('Why this episode?','ليش هذي الحلقة؟')}>
+        <p className="font-semibold text-ink">{row.gap.name[locale]}</p>
+        <div className="mt-3 grid gap-2">
+          <Meter label={text('Audience asking for it','طلب الجمهور')} value={row.demand} tint="var(--violet)"/>
+          <Meter label={text('What you cover today','تغطيتك الحالية')} value={row.coverage} tint="var(--turquoise)"/>
+        </div>
+        <p className="mt-3 text-small text-ink-muted">{text(
+          row.requests+' of '+row.total+' sessions on this topic asked for it; “'+row.episode.title.en+'” covers it in only '+row.gap.minutes+' minutes.',
+          'طلبته '+row.requests+' جلسة من أصل '+row.total+' في هذا المحور، وتناولته حلقة «'+row.episode.title.ar+'» في '+row.gap.minutes+' دقائق فقط.'
+        )}</p>
+      </Stop>
+
+      <Stop n={2} title={text('From the archive','من الأرشيف')}>
+        <p className="font-semibold text-ink">{row.source.reuse[locale]}</p>
+        <p className="mt-1 text-small text-ink-muted">
+          <span className="tabular-nums">{row.source.year}</span> · {row.source.title[locale]}
+        </p>
+      </Stop>
+
+      <Stop n={3} title={text('Your idea forks here','من هنا تتفرّع فكرتك')}>
         <IdeaFork/>
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="rounded-md border border-line p-3" style={{background:'color-mix(in srgb, var(--peach) 10%, var(--mf-surface))'}}>
@@ -176,47 +202,29 @@ function Ideas({rows,data}:Props) {
             </div>
           </div>
         </div>
-      </div>
-    </Panel>
+      </Stop>
+    </ol>
+  </section>
+}
+
+function Stop({n,title,children}:{n:number;title:string;children:ReactNode}) {
+  return <li className="relative">
+    <span aria-hidden="true" className="absolute -start-10 top-0 flex size-7 items-center justify-center rounded-full border-2 border-brand-violet bg-canvas text-caption font-semibold tabular-nums text-ink">{n}</span>
+    <h3 className="text-small font-semibold text-ink-muted">{title}</h3>
+    <div className="mt-2">{children}</div>
+  </li>
+}
+
+function Meter({label,value,tint}:{label:string;value:number;tint:string}) {
+  return <div className="grid grid-cols-[minmax(7rem,auto)_1fr_3rem] items-center gap-3 text-small">
+    <span className="text-ink-muted">{label}</span>
+    <span className="h-2.5 overflow-hidden rounded-full bg-elevated">
+      <span className="block h-full rounded-full" style={{width:Math.max(value,2)+'%',background:tint}}/>
+    </span>
+    <strong className="text-end tabular-nums">{value}%</strong>
   </div>
 }
 
-function Archive({rows,data}:Props) {
-  const {locale,text} = useLanguage()
-  const [params] = useSearchParams()
-  const [query,setQuery] = useState('')
-  const visible = rows.filter(r=>[r.source.title,r.program.name,r.episode.title,r.gap.name,r.idea.title,data.topics[r.gap.topic]]
-    .flatMap(name=>[name.ar,name.en]).concat(String(r.source.year)).join(' ').toLowerCase().includes(query.trim().toLowerCase()))
-    .sort((a,b)=>a.source.year-b.source.year)
-  const current = visible.find(r=>r.source.id===params.get('record')) ?? visible[0]
-  return <>
-    <label>{text('Search archive','ابحث في الأرشيف')}
-      <input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder={text('Title, topic, program or year','العنوان أو الموضوع أو البرنامج أو السنة')} className="mt-1 block w-full rounded-sm border border-line bg-surface p-3"/>
-    </label>
-    {!current ? <p role="status">{text('No matching records','لا توجد نتائج')}</p> :
-      <div className="grid items-start gap-4 lg:grid-cols-2">
-        <Panel title={text('Historical timeline','التسلسل الزمني')+' · '+visible.length}>
-          {/* The archive as a path through time: a brand line with a stop per record. */}
-          <ol className="relative space-y-2 ps-6">
-            <span aria-hidden="true" className="absolute inset-y-3 start-[7px] w-0.5 rounded-full bg-[linear-gradient(180deg,var(--mf-brand-blue),var(--mf-brand-violet),var(--mf-brand-rose))] opacity-60"/>
-            {visible.map(r=><li key={r.source.id} className="relative">
-              <span aria-hidden="true" className={'absolute -start-6 top-1/2 size-4 -translate-y-1/2 rounded-full border-[3px] bg-canvas '+(r===current?'border-brand-violet':'border-line')}/>
-              <Link className={option} to={archiveUrl(r)} aria-current={r===current}><strong className="me-4 tabular-nums">{r.source.year}</strong>{r.source.title[locale]}</Link>
-            </li>)}
-          </ol>
-        </Panel>
-        <Panel title={current.source.title[locale]} description={current.source.year+' · '+data.topics[current.gap.topic][locale]}>
-          <div className="grid gap-4">
-            <h3 className="font-semibold">{text('Related episode','حلقة مرتبطة')}</h3>
-            <p>{current.program.name[locale]} · {current.episode.title[locale]} · {current.episode.minutes} {text('min','دقيقة')}</p>
-            <h3 className="font-semibold">{current.source.reuse[locale]}</h3>
-            <Link className={link} to={ideaUrl(current)}>{current.idea.title[locale]}</Link>
-            <Link className={link} to={gapUrl(current)}>{current.gap.name[locale]} · {current.requests} {text('requests','طلبًا')}</Link>
-          </div>
-        </Panel>
-      </div>}
-  </>
-}
 /** The studio's curved fork, small: one stem splitting toward the two next steps. */
 function IdeaFork() {
   return <div aria-hidden="true" className="relative hidden h-10 sm:block">
