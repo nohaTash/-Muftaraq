@@ -1,5 +1,5 @@
 import {useEffect,useState,type ReactNode} from 'react'
-import {ChevronDown} from 'lucide-react'
+import {ChevronDown,Sparkles} from 'lucide-react'
 import {useLocation,useNavigate,useSearchParams} from 'react-router'
 import {Button,ButtonLink} from '@/components/ui/Button'
 import {useStudioLocation} from '@/layouts/studio/useStudioLocation'
@@ -21,6 +21,7 @@ import {ProjectFormDialog} from '../production/ProjectFormDialog'
 import {useStudioMediaAssets} from '../mediaLibrary/useStudioMediaAssets'
 import {MediaAssetFormDialog} from '../mediaLibrary/MediaAssetFormDialog'
 import {productionStages} from '@/types/studio'
+import {MuftaraqAIChat} from '../ai/MuftaraqAIChat'
 import {Research} from './Research'
 import {Brief} from './Brief'
 import {Timeline,Player} from './Timeline'
@@ -97,11 +98,12 @@ function Index({w,library}:{w:string;library:boolean}){
     return (!stage||stage===p.stage)&&match([p.title,p.description,d.topic,m?.category,m?.tags.join(' ')].join(' '))
   })
   const [problem,fail]=useState(false)
+  const [ai,showAI]=useState(false)
   return <div className="grid min-w-0 gap-4">
     <header className="flex flex-wrap items-center gap-3">
       <h1 className="me-auto text-h3 font-semibold">{tr(library?'nav.studio.library':'nav.studio.preparation')}</h1>
       {library&&<>
-        <ButtonLink variant="secondary" to={paths.studio.section(w,'research')+'?topic=new'}>{t('New research topic','موضوع بحث جديد')}</ButtonLink>
+        <Button variant="secondary" onClick={()=>showAI(true)}><Sparkles aria-hidden="true"/>{t('Muftaraq AI','مفترق AI')}</Button>
         <Button onClick={begin}>{t('New episode','حلقة جديدة')}</Button>
       </>}
     </header>
@@ -168,6 +170,7 @@ function Index({w,library}:{w:string;library:boolean}){
         <p className="max-w-prose text-small text-ink-muted">{t('Pick it in the episode library and press "Continue preparing".','اختريها من مكتبة الحلقات واضغطي «كمّل التجهيز».')}</p>
         <ButtonLink to={paths.studio.section(w,'content')}>{t('Go to the episode library','روح لمكتبة الحلقات')}</ButtonLink>
       </div>}
+    {library&&<MuftaraqAIChat workspace={w} open={ai} onClose={()=>showAI(false)}/>}
     <ProjectFormDialog open={dialog!==undefined} project={dialog??undefined} onClose={()=>edit(undefined)} onSave={save}/>
   </div>
 }
