@@ -1,4 +1,5 @@
 import {useEffect,useState,type ReactNode} from 'react'
+import {Link} from 'react-router'
 import {ChevronDown} from 'lucide-react'
 import {useLocation,useNavigate,useSearchParams} from 'react-router'
 import {Button,ButtonLink} from '@/components/ui/Button'
@@ -13,7 +14,8 @@ import type {StudioProject,CreateStudioProject} from '@/types/studio'
 import type {StudioMediaAsset} from '@/types/studioMedia'
 import {field,useLanguage} from '../connect/ProfileForm'
 import {areas,readDirectory} from '../connect/directory'
-import {loadDemo} from '../intelligence/model'
+import {loadDemo,summarize,type Dataset} from '../intelligence/model'
+import {MediaLibrary} from '../mediaLibrary/MediaLibrary'
 import {useStudioProjects} from '../production/useStudioProjects'
 import {productionStageLabels} from '../production/productionStages'
 import {ProductionBoard} from '../production/ProductionBoard'
@@ -31,15 +33,15 @@ const draftKey=(w:string,id:string)=>'studio:episode:'+w+':'+id
 function read(key:string):Draft{
   return {...empty,...JSON.parse(localStorage.getItem(key)??'{}')}
 }
-export function Episodes({library}:{library?:ReactNode}){
+export function Episodes({library}:{library?:boolean}){
   const {workspaceId,section}=useStudioLocation()
   const [params]=useSearchParams()
   const lang=params.get('lang')
   useEffect(()=>{if(lang==='ar'||lang==='en')usePreferences.getState().setLocale(lang)},[lang])
-  return <Index key={workspaceId} w={workspaceId} library={section==='content'?library:null}/>
+  return <Index key={workspaceId} w={workspaceId} library={section==='content'&&!!library}/>
 }
 
-function Index({w,library}:{w:string;library:ReactNode}){
+function Index({w,library}:{w:string;library:boolean}){
   const {t,locale}=useLanguage()
   const tr=useT()
   const {projects,loading,error,reload}=useStudioProjects(w)
@@ -133,30 +135,19 @@ function Index({w,library}:{w:string;library:ReactNode}){
         </div>
         {!shown.length&&<p className="rounded-sm bg-elevated p-3 text-small text-ink-muted">{projects.length?t('No matching projects','لا توجد مشاريع مطابقة'):t('No episodes yet. Start with "New episode".','ما فيه حلقات للحين. ابدأ بزر «حلقة جديدة».')}</p>}
       </section>
-      {/* 2) Episodes already published (fictional demo) → reopen one as a project. */}
-      {demo&&!stage&&<details className="rounded-md border border-line bg-surface p-4" open={!projects.length}><summary className="cursor-pointer font-semibold">{t('Published episodes','حلقاتك المنشورة')} · 12 <span className="text-small font-normal text-ink-muted">({tr('studio.demoFictional')}) · {t('open any as a new project','افتح أي حلقة كمشروع جديد')}</span></summary>
-        <div className="mt-3 grid gap-2 md:grid-cols-3">{demo.episodes.filter(x=>match(x.title[locale]+demo.topics[x.topic][locale])).map(x=>
-          <button className="rounded-sm border border-line bg-surface p-3 text-start hover:bg-elevated" key={x.id} onClick={async()=>{
-            const prior=projects.find(p=>p.description.includes('['+x.id+']'))
-            if(prior){navigate(open(prior.id));return}
-            try{
-              const p=await studioProjectRepository.create(w,{title:x.title[locale],description:demo.topics[x.topic][locale]+' ['+x.id+']',priority:'normal',dueDate:null})
-              localStorage.setItem(draftKey(w,p.id),JSON.stringify({...empty,topic:String(x.topic)}))
-              navigate(open(p.id))
-            }catch{fail(true)}
-          }}>{x.title[locale]}<span className="block text-caption text-ink-muted">{demo.topics[x.topic][locale]} · {x.minutes} {t('min · Open as project','دقيقة · فتح كمشروع')}</span></button>)}</div></details>}
+      {/* 2) Episodes already published (fictional demo): what each relied on and how it did. */}
+      {demo&&!stage&&<details className="rounded-md border border-line bg-surface p-4" open={!projects.length}><summary className="cursor-pointer font-semibold">{t('Published episodes','حلقاتك المنشورة')} · 12 <span className="text-small font-normal text-ink-muted">({tr('studio.demoFictional')}) · {t('select one to see its details','اختر حلقة لتشوف تفاصيلها')}</span></summary>
+        <PublishedEpisodes w={w} data={demo} filter={x=>match(x.title[locale]+demo.topics[x.topic][locale])} startFrom={async x=>{
+          const prior=projects.find(p=>p.description.includes('['+x.id+']'))
+          if(prior){navigate(open(prior.id));return}
+          try{
+            const p=await studioProjectRepository.create(w,{title:x.title[locale],description:demo.topics[x.topic][locale]+' ['+x.id+']',priority:'normal',dueDate:null})
+            localStorage.setItem(draftKey(w,p.id),JSON.stringify({...empty,topic:String(x.topic)}))
+            navigate(open(p.id))
+          }catch{fail(true)}
+        }}/>
+      </details>}
       {problem&&<p role="alert">{t('Local storage unavailable','تعذر التخزين المحلي')}</p>}
-      {/* 3) Your audio and video files. */}
-      {library}
-      {/* 4) Turn one of those files into an episode. */}
-      {media.assets.length>0&&<div className="grid gap-2 rounded-md border border-line bg-surface p-4">
-        <h2 className="font-semibold">{t('Start an episode from a recording','ابدأ حلقة من تسجيل عندك')}</h2>
-        <select className={field} aria-label={t('Preview a recording','معاينة تسجيل')} value={asset} onChange={async e=>{
-          const id=e.target.value;select(id);show(undefined)
-          if(id)try{show(await studioMediaRepository.getFile(w,id))}catch{fail(true)}
-        }}><option value="">{t('Preview a recording','معاينة تسجيل')}</option>{media.assets.map(m=><option key={m.id} value={m.id}>{m.title}</option>)}</select>
-        {preview&&<><Player blob={preview}/><Button onClick={()=>edit(null)}>{t('Create episode from recording','إنشاء حلقة من التسجيل')}</Button></>}
-      </div>}
     </>:researching?<section className="grid min-w-0 gap-3 rounded-md border border-line bg-surface p-4">
       <h2 className="text-h4 font-semibold">{t('New research topic','موضوع بحث جديد')}</h2>
       <p className="text-small text-ink-muted">{t('Search immediately. Saved references will accompany the episode you create here.','ابدأ البحث مباشرة. ستنتقل المراجع المحفوظة إلى الحلقة التي تنشئها هنا.')}</p>
@@ -171,6 +162,21 @@ function Index({w,library}:{w:string;library:ReactNode}){
       </>}
     </section>:selected?<Detail key={selected.id} p={selected} assets={media.assets} reload={media.reload} edit={()=>edit(selected)}/>:
       <ButtonLink to={paths.studio.section(w,'content')} variant="secondary">{t('Choose an episode from the library','اختر حلقة من المكتبة')}</ButtonLink>}
+    {/* Audio and video files: one library shared by every episode (step 3 picks from it). */}
+    {!library&&<details className="rounded-md border border-line bg-surface p-4">
+      <summary className="cursor-pointer font-semibold"><span>{t('Shared media library','مكتبة الوسائط المشتركة')}</span> <span className="text-small font-normal text-ink-muted">· {media.assets.length} {t('files, shared by all your episodes','ملف، مشتركة بين كل حلقاتك')}</span></summary>
+      <div className="mt-4 grid gap-4">
+        <MediaLibrary/>
+        {media.assets.length>0&&<div className="grid gap-2 rounded-md border border-line p-4">
+          <h3 className="font-semibold">{t('Start an episode from a recording','ابدأ حلقة من تسجيل عندك')}</h3>
+          <select className={field} aria-label={t('Preview a recording','معاينة تسجيل')} value={asset} onChange={async e=>{
+            const id=e.target.value;select(id);show(undefined)
+            if(id)try{show(await studioMediaRepository.getFile(w,id))}catch{fail(true)}
+          }}><option value="">{t('Preview a recording','معاينة تسجيل')}</option>{media.assets.map(m=><option key={m.id} value={m.id}>{m.title}</option>)}</select>
+          {preview&&<><Player blob={preview}/><Button onClick={()=>edit(null)}>{t('Create episode from recording','إنشاء حلقة من التسجيل')}</Button></>}
+        </div>}
+      </div>
+    </details>}
     {!library&&<details className="rounded-md border border-line bg-surface p-4" onToggle={e=>{if(!e.currentTarget.open)void reload()}}><summary className="cursor-pointer font-semibold"><span>{tr('nav.studio.production')}</span> <span className="text-small font-normal text-ink-muted">· {t('all your episodes by stage','كل حلقاتك حسب المرحلة')}</span></summary>
       <ProductionBoard key={board} workspaceId={w} onCreate={begin}/></details>}
     <ProjectFormDialog open={dialog!==undefined} project={dialog??undefined} onClose={()=>edit(undefined)} onSave={save}/>
@@ -341,4 +347,56 @@ function Step({n,title,hint,done,open,children}:{n:number;title:string;hint:stri
     </summary>
     <div className="min-w-0 border-t border-line p-4">{children}</div>
   </details>
+}
+
+/** Published episodes (fictional demo). Selecting one shows what it relied on and how it did. */
+function PublishedEpisodes({w,data,filter,startFrom}:{w:string;data:Dataset;filter:(x:Dataset['episodes'][number])=>boolean;startFrom:(x:Dataset['episodes'][number])=>Promise<void>}){
+  const {t,locale}=useLanguage()
+  const [id,setId]=useState('')
+  const x=data.episodes.find(e=>e.id===id)
+  const stats=x?summarize(data,'2026-11-01','2026-11-28',-1,x.id):null
+  const sessions=x?data.sessions.filter(s=>s.episodeId===x.id):[]
+  const requests=[...new Set(sessions.map(s=>s.requestId).filter(Boolean))].map(g=>({gap:data.gaps.find(v=>v.id===g)!,n:sessions.filter(s=>s.requestId===g).length})).sort((a,b)=>b.n-a.n)
+  const archive=x?data.archive.filter(a=>a.episodeId===x.id):[]
+  const covered=x?data.gaps.filter(g=>g.episodeId===x.id):[]
+  const section=(name:'analytics'|'opportunities'|'archive')=>paths.studio.section(w,name)
+  const card='grid gap-1 rounded-sm border border-line p-3'
+  return <div className="mt-3 grid gap-3">
+    <div className="grid gap-2 md:grid-cols-3">{data.episodes.filter(filter).map(e=>
+      <button key={e.id} aria-pressed={id===e.id} onClick={()=>setId(id===e.id?'':e.id)}
+        className={'rounded-sm border p-3 text-start '+(id===e.id?'studio-step-current border-transparent':'border-line bg-surface hover:bg-elevated')}>
+        {e.title[locale]}<span className="block text-caption text-ink-muted">{data.programs.find(p=>p.id===e.programId)?.name[locale]} · {data.topics[e.topic][locale]} · {e.minutes} {t('min','دقيقة')}</span>
+      </button>)}</div>
+    {x&&stats&&<section aria-label={x.title[locale]} className="grid gap-3 rounded-md border border-line p-4">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <p className="text-caption text-ink-muted">{data.programs.find(p=>p.id===x.programId)?.name[locale]} · {data.topics[x.topic][locale]} · {x.minutes} {t('min','دقيقة')}</p>
+          <h3 className="text-h4 font-semibold">{x.title[locale]}</h3>
+        </div>
+        <span className="rounded-full border border-success/40 bg-success/10 px-3 py-1 text-caption font-semibold text-success-ink">{t('Published','منشورة')}</span>
+      </div>
+      <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {[[t('Listeners','المستمعون'),stats.listeners],[t('Sessions','الجلسات'),stats.count],[t('Listening hours','ساعات الاستماع'),stats.hours],[t('Finished it','أكملوها للنهاية'),stats.retention[4]+'%']].map(([k,v])=>
+          <div key={String(k)} className="rounded-sm bg-elevated p-3"><dt className="text-caption text-ink-muted">{k}</dt><dd className="text-h4 font-semibold tabular-nums">{v}</dd></div>)}
+      </dl>
+      <div className="grid gap-3 md:grid-cols-2">
+        <div className={card}>
+          <h4 className="font-semibold">{t('What it relied on','وش استندت عليه')}</h4>
+          {archive.length?archive.map(a=><p key={a.id} className="text-small">{t('Archive recording','تسجيل أرشيفي')}: <Link className="font-semibold text-accent-ink hover:underline" to={section('archive')+'?record='+a.id}>«{a.title[locale]}»</Link> · <span className="tabular-nums">{a.year}</span></p>)
+            :<p className="text-small text-ink-muted">{t('No linked archive material.','ما فيه مادة أرشيفية مرتبطة.')}</p>}
+          {covered.map(g=><p key={g.id} className="text-small text-ink-muted">{t('Touched on ','تطرّقت لموضوع ')}«{g.name[locale]}» {t('for','في')} {g.minutes} {t('min','دقيقة')}</p>)}
+        </div>
+        <div className={card}>
+          <h4 className="font-semibold">{t('What its listeners asked for next','وش طلب مستمعوها بعدها؟')}</h4>
+          {requests.length?requests.map(({gap,n})=>{const idea=data.opportunities.find(o=>o.gapId===gap.id)
+            return <p key={gap.id} className="text-small">«{gap.name[locale]}» · <span className="tabular-nums">{n}</span> {t('requests','طلب')}{idea&&<> · <Link className="font-semibold text-accent-ink hover:underline" to={section('opportunities')+'?idea='+idea.id}>{t('episode idea','فكرة حلقة')}</Link></>}</p>})
+            :<p className="text-small text-ink-muted">{t('No requests yet.','ما فيه طلبات.')}</p>}
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <ButtonLink size="sm" to={section('analytics')+'?episode='+x.id}>{t('See its full performance','شوف أداءها كامل')}</ButtonLink>
+        <Button size="sm" variant="secondary" onClick={()=>void startFrom(x)}>{t('Start a follow-up episode from it','ابدأ حلقة متابعة منها')}</Button>
+      </div>
+    </section>}
+  </div>
 }

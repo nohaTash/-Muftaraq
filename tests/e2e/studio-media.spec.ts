@@ -1,7 +1,10 @@
 import { expect, test } from '@playwright/test'
 
 test('upload, find, edit and confirm deletion of workspace media', async ({ page }) => {
-  await page.goto('/studio/WS-001/content')
+  // The media library is shared by all episodes and lives on the preparation page.
+  const openMedia = () => page.getByText('مكتبة الوسائط المشتركة', { exact: true }).click()
+  await page.goto('/studio/WS-001/production')
+  await openMedia()
   await expect(page.getByRole('heading', { name: 'مكتبة الوسائط', exact: true })).toBeVisible()
 
   await page.getByRole('button', { name: 'إضافة وسائط' }).first().click()
@@ -22,13 +25,16 @@ test('upload, find, edit and confirm deletion of workspace media', async ({ page
   const asset = page.getByRole('article').filter({ hasText: 'مقابلة الأرشيف' })
   await expect(asset).toBeVisible()
   await page.reload()
+  await openMedia()
   await expect(page.getByRole('article').filter({ hasText: 'مقابلة الأرشيف' })).toBeVisible()
 
-  await page.goto('/studio/WS-002/content')
+  await page.goto('/studio/WS-002/production')
+  await openMedia()
   await expect(page.getByText('مكتبة الوسائط فارغة')).toBeVisible()
   await expect(page.getByText('مقابلة الأرشيف')).toHaveCount(0)
 
-  await page.goto('/studio/WS-001/content')
+  await page.goto('/studio/WS-001/production')
+  await openMedia()
   await page.getByRole('button', { name: 'عرض قائمة' }).click()
   await expect(page.getByRole('table')).toBeVisible()
   await page.getByRole('searchbox', { name: 'ابحث بالعنوان أو الوصف أو الوسوم أو المصدر' }).fill('أرشيف')

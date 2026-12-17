@@ -2,7 +2,8 @@ import { expect,test } from '@playwright/test'
 
 test('Arabic episode research, real offline network and saved reference',async({page})=>{
   await page.goto('http://127.0.0.1:5173/studio/WS-DEMO/content?lang=ar')
-  await page.getByText(/فتح كمشروع/).first().click()
+  await page.getByRole('button',{name:/^الماراثون الأول/}).click()
+  await page.getByRole('button',{name:'ابدأ حلقة متابعة منها'}).click()
   await expect(page.locator('[data-paper]')).toHaveCount(21)
   await page.locator('[data-paper]').nth(2).click()
   await page.getByRole('button',{name:/قائمة ·/}).click()
@@ -15,7 +16,8 @@ test('Arabic episode research, real offline network and saved reference',async({
 })
 test('local publication requires timecodes, rights and explicit approval',async({page})=>{
   await page.goto('http://127.0.0.1:5173/studio/WS-DEMO/content?lang=en')
-  await page.getByText(/Open as project/).first().click()
+  await page.getByRole('button',{name:/^The first marathon/}).click()
+  await page.getByRole('button',{name:'Start a follow-up episode from it'}).click()
   await page.getByLabel('Objective',{exact:true}).fill('Validate a local recording')
   await page.getByText(/Brief, evidence and questions/).click()
   await page.getByLabel('Episode brief',{exact:true}).fill('Review draft')

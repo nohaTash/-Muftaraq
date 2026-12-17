@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { ArrowLeft, ArrowRight, CircleCheck, Clock, Headphones, Mic, Timer, Users } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { DEMO_WORKSPACE_ID } from '@/data/seed/studioDemo'
@@ -24,7 +24,9 @@ export function Audience({data,locale,overallFooter}:{data:Dataset;locale:Locale
   const [start,setStart] = useState('2026-11-01')
   const [end,setEnd] = useState('2026-11-28')
   const [topic,setTopic] = useState(-1)
-  const [episodeId,setEpisodeId] = useState<string|null>(null)
+  // ?episode=… (e.g. from a published episode in the library) opens that episode directly.
+  const requested = useSearchParams()[0].get('episode')
+  const [episodeId,setEpisodeId] = useState<string|null>(()=>data.episodes.some(e=>e.id===requested)?requested:null)
   const selected = data.episodes.find(e=>e.id===episodeId) ?? null
   const stats = summarize(data,start,end,selected?-1:topic,episodeId)
   const peak = Math.max(...stats.days.values(),1)
