@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, within } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { routes } from '@/routes/router'
 import { usePreferences } from '@/stores/preferencesStore'
@@ -48,4 +48,17 @@ it('shows the reply once the endpoint answers', async () => {
   const body = JSON.parse(String(init.body))
   expect(body.messages).toEqual([{ role: 'user', text: 'Any idea?' }])
   expect(body.context.listenerRequests).toHaveLength(8)
+})
+
+it('settings show real local counts, preferences and the AI status', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('Not found', { status: 404 })))
+  const router = createMemoryRouter(routes, { initialEntries: ['/studio/WS-DEMO/settings'] })
+  render(<RouterProvider router={router} />)
+  expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument()
+  const workspace = screen.getByRole('heading', { name: 'Workspace' }).closest('section')!
+  expect(within(workspace).getByText('Demo workspace — fictional data')).toBeInTheDocument()
+  expect(await screen.findByText('Not connected yet')).toBeInTheDocument()
+  fireEvent.click(screen.getByLabelText('Dark'))
+  expect(usePreferences.getState().theme).toBe('dark')
+  usePreferences.setState({ theme: 'system' })
 })

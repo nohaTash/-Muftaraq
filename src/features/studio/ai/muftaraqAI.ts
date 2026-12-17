@@ -8,6 +8,8 @@
  *   body:  { workspace: string, locale: 'ar' | 'en', messages: ChatMessage[], context: AIContext }
  *   reply: 200 { text: string }
  *
+ *   The settings page checks the connection with body { ping: true } (any JSON reply means connected).
+ *
  * Until that endpoint answers (404, no server, not JSON), the chat says it is not connected yet.
  * The context carries the workspace's real listener requests so suggestions can be grounded in them;
  * the model must not invent numbers, quotes or sources.
@@ -59,4 +61,19 @@ export async function askMuftaraqAI(
   const body = (await response.json()) as { text?: unknown }
   if (typeof body.text !== 'string' || !body.text.trim()) throw new Error('Empty reply')
   return body.text
+}
+
+/** Whether the AI endpoint exists (for the settings page). */
+export async function isMuftaraqAIConnected(signal?: AbortSignal): Promise<boolean> {
+  try {
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ping: true }),
+      signal,
+    })
+    return ![404, 405, 501].includes(response.status) && !!response.headers.get('content-type')?.includes('application/json')
+  } catch {
+    return false
+  }
 }

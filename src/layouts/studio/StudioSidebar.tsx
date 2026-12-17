@@ -71,8 +71,9 @@ export function StudioSidebar({ workspaceId, compact, onToggleCompact, onNavigat
       </nav>
 
       <div className={cn('flex items-center gap-1 border-t border-line p-3', compact && 'flex-col px-2')}>
+        {/* Back to the shared home page that leads to both the Studio and the listener app. */}
         <Link
-          to={paths.app.home}
+          to={paths.welcome}
           title={compact ? t('studio.backToApp') : undefined}
           aria-label={compact ? t('studio.backToApp') : undefined}
           className={cn(

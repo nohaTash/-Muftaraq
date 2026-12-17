@@ -85,7 +85,9 @@ test.describe('Phase 02 — global player (Free Listening)', () => {
     await page.getByRole('link', { name: 'الملف الشخصي' }).first().click()
     await page.getByRole('link', { name: 'افتح الاستوديو' }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'نظرة عامة' })).toBeVisible()
-    await page.getByRole('link', { name: 'العودة إلى التطبيق' }).first().click()
+    // The Studio leads back to the shared home page, which leads into the app.
+    await page.getByRole('link', { name: 'الصفحة الرئيسية لمُفترق' }).first().click()
+    await page.getByRole('link', { name: /ادخل إلى التطبيق/ }).first().click()
     await expect(page.getByRole('link', { name: /افتح المشغّل/ })).toBeVisible()
     await expect(page.getByRole('button', { name: 'تشغيل', exact: true })).toBeVisible()
   })

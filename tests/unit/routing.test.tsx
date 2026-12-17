@@ -42,7 +42,7 @@ describe('routing', () => {
     ['/studio/WS-002/analytics', 'أداء حلقاتك'],
     ['/studio/WS-002/opportunities', 'أفكار حلقاتك القادمة'],
     ['/studio/WS-001/archive', 'الأرشيف'],
-    ['/studio/WS-001/settings', 'الإعدادات والصلاحيات'],
+    ['/studio/WS-001/settings', 'الإعدادات'],
   ])('%s renders its screen', async (url, title) => {
     renderAt(url)
     expect(await heading(title)).toBeInTheDocument()

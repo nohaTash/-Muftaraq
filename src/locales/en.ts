@@ -36,7 +36,7 @@ export const en: Dictionary = {
   'nav.studio.analytics': 'Episode performance',
   'nav.studio.opportunities': 'Your next episode ideas',
   'nav.studio.archive': 'Archive',
-  'nav.studio.settings': 'Settings & Permissions',
+  'nav.studio.settings': 'Settings',
   'nav.studio.label': 'Workspace sections',
 
   'screen.APP-01.title': 'Home',
@@ -65,8 +65,8 @@ export const en: Dictionary = {
   'screen.ST-04.purpose': 'Turn evidence into production decisions.',
   'screen.ST-05.title': 'Media Archive',
   'screen.ST-05.purpose': 'Index historical media and reinvest it.',
-  'screen.ST-06.title': 'Settings & Permissions',
-  'screen.ST-06.purpose': 'Manage the team, policies and capacity.',
+  'screen.ST-06.title': 'Settings',
+  'screen.ST-06.purpose': 'Your workspace, preferences and data on this device.',
 
   'feature.F01': 'Knowledge search',
   'feature.F02': 'Free Listening',
@@ -130,7 +130,7 @@ export const en: Dictionary = {
   'studio.switchWorkspace': 'Switch workspace',
   'studio.workspaceType.creator': 'Creator',
   'studio.workspaceType.enterprise': 'Enterprise',
-  'studio.backToApp': 'Back to App',
+  'studio.backToApp': 'MUFTARAQ home page',
   'studio.collapseSidebar': 'Collapse sidebar',
   'studio.expandSidebar': 'Expand sidebar',
   'studio.openMenu': 'Open menu',

@@ -43,7 +43,7 @@ export const ar = {
   'nav.studio.analytics': 'أداء حلقاتك',
   'nav.studio.opportunities': 'أفكار حلقاتك القادمة',
   'nav.studio.archive': 'الأرشيف',
-  'nav.studio.settings': 'الإعدادات والصلاحيات',
+  'nav.studio.settings': 'الإعدادات',
   'nav.studio.label': 'أقسام مساحة العمل',
 
   // Screen titles + purposes (Screen_Registry.csv)
@@ -73,8 +73,8 @@ export const ar = {
   'screen.ST-04.purpose': 'حوّل الأدلة إلى قرارات إنتاج.',
   'screen.ST-05.title': 'الأرشيف الإعلامي',
   'screen.ST-05.purpose': 'فهرس الأرشيف التاريخي وأعد استثماره.',
-  'screen.ST-06.title': 'الإعدادات والصلاحيات',
-  'screen.ST-06.purpose': 'أدِر الفريق والسياسات والسعة.',
+  'screen.ST-06.title': 'الإعدادات',
+  'screen.ST-06.purpose': 'مساحتك وتفضيلاتك وبياناتك على هذا الجهاز.',
 
   // Features (Requirements_Traceability.csv)
   'feature.F01': 'البحث المعرفي',
@@ -144,7 +144,7 @@ export const ar = {
   'studio.switchWorkspace': 'تبديل مساحة العمل',
   'studio.workspaceType.creator': 'صانع محتوى',
   'studio.workspaceType.enterprise': 'مؤسسة',
-  'studio.backToApp': 'العودة إلى التطبيق',
+  'studio.backToApp': 'الصفحة الرئيسية لمُفترق',
   'studio.collapseSidebar': 'طي القائمة الجانبية',
   'studio.expandSidebar': 'توسيع القائمة الجانبية',
   'studio.openMenu': 'فتح القائمة',

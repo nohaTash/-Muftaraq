@@ -34,7 +34,7 @@ test.describe('Phase 01 foundation', () => {
       ['الأرشيف', 'الأرشيف'],
       ['مُفترق Connect', 'دليل الضيوف'],
       ['مساحة المحتوى', 'مكتبة الحلقات'],
-      ['الإعدادات', 'الإعدادات والصلاحيات'],
+      ['الإعدادات', 'الإعدادات'],
     ]) {
       if (mobile) await page.getByRole('button', { name: 'فتح القائمة' }).click()
       await page.getByRole('link', { name, exact: true }).first().click()
