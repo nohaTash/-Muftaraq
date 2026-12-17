@@ -1,3 +1,4 @@
+import {search_contributors} from '../../contributors/access'
 import { DEMO_WORKSPACE_ID } from '@/data/seed/studioDemo'
 import { topics } from '../intelligence/model'
 
@@ -8,6 +9,7 @@ export const states = [pair('Pending','قيد الانتظار'),pair('Accepted'
 
 type Label = ReturnType<typeof pair>
 export interface Profile {
+  portal?:boolean;canInvite?:boolean;bio?:string;formats?:string
   id:string
   name:Label
   title:Label
@@ -49,7 +51,7 @@ const samples = [
   guest(12,pair('Fahad Rida','فهد رضا'),pair('Small business adviser','مستشار منشآت صغيرة'),pair('MBA in operations','ماجستير إدارة الأعمال والعمليات'),pair('First orders and delivery costs','الطلبات الأولى وتكاليف التوصيل'),bilingual,5,[5,3],19,1),
 ]
 
-export type Invitation = {id:string;guest:string;project:string;note:string;status:number;date:string}
+export type Invitation = {episodeTitle?:string;brief?:string;id:string;guest:string;project:string;note:string;status:number;date:string}
 export type Directory = {
   profiles:Profile[]
   shortlist:string[]
@@ -61,10 +63,12 @@ export const keyFor = (workspace:string) => 'muftaraq:connect:v1:'+workspace
 
 export function readDirectory(workspace:string):Directory {
   const stored = localStorage.getItem(keyFor(workspace))
-  if (stored) return JSON.parse(stored)
-  return {profiles:workspace===DEMO_WORKSPACE_ID?samples:[],shortlist:[],invitations:[],links:[]}
+  const data:Directory=stored?JSON.parse(stored):{profiles:workspace===DEMO_WORKSPACE_ID?samples:[],shortlist:[],invitations:[],links:[]}
+  return {...data,profiles:[...search_contributors(workspace,'media'),...data.profiles.filter(p=>!p.portal)]}
 }
-
+export function writeDirectory(workspace:string,data:Directory){
+  localStorage.setItem(keyFor(workspace),JSON.stringify({...data,profiles:data.profiles.filter(p=>!p.portal)}))
+}
 export function matches(p:Profile, query:string, expertise:string, topic:string, years:string, available:string) {
   const searchable = [p.name,p.title,p.discussion,p.qualification,p.languages,areas[p.expertise],...p.topics.map(i=>areas[i])]
     .flatMap(label=>[label.en,label.ar]).concat(p.tags??'',p.interests??'',p.sponsorship??'').join(' ').toLowerCase()

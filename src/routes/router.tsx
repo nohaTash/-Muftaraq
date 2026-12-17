@@ -25,6 +25,8 @@ export const routes: RouteObject[] = [
     element: <RootLayout />,
     errorElement: <RouteErrorPage />,
     children: [
+      { path: '/connect/join', ...page(() => import('@/features/contributors/Portal')) },
+      { path: '/connect/me', ...page(() => import('@/features/contributors/Portal')) },
       { path: paths.root, element: <Navigate to={paths.welcome} replace /> },
       { path: paths.welcome, ...page(() => import('@/pages/auth/WelcomePage')) },
 

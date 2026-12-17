@@ -1,3 +1,4 @@
+import {prepare_invitation,releasedFields} from '../../contributors/access'
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { Bookmark, Languages, GraduationCap, UserPlus } from 'lucide-react'
@@ -8,7 +9,7 @@ import { useT } from '@/hooks/useT'
 import { paths } from '@/routes/paths'
 import { DEMO_WORKSPACE_ID } from '@/data/seed/studioDemo'
 import { useStudioProjects } from '../production/useStudioProjects'
-import { areas, availability, roles, states, keyFor, matches, readDirectory, type Directory, type Profile } from './directory'
+import { areas, availability, roles, states, writeDirectory, matches, readDirectory, type Directory, type Profile } from './directory'
 import { field, Modal, ProfileForm, useLanguage } from './ProfileForm'
 
 export default function Connect() {
@@ -33,6 +34,15 @@ function DirectoryView({workspace,initialTopic,idea}:{workspace:string;initialTo
   const [data,setData] = useState(()=>{
     try { return readDirectory(workspace) } catch { return null }
   })
+  const [attach,setAttach]=useState(false)
+  useEffect(()=>{
+    function sync(){
+      setModal(null)
+      setData(readDirectory(workspace))
+    }
+    window.addEventListener('storage',sync)
+    return ()=>window.removeEventListener('storage',sync)
+  },[workspace])
   const [failed,setFailed] = useState(false)
   const [query,setQuery] = useState('')
   const [expertise,setExpertise] = useState('')
@@ -55,7 +65,7 @@ function DirectoryView({workspace,initialTopic,idea}:{workspace:string;initialTo
   const storageError = failed && <p role="alert" className="text-error-ink">{t('Local save failed. Check available storage.','تعذر الحفظ محليًا. تحقق من مساحة التخزين.')}</p>
   function commit(next:Directory) {
     try {
-      localStorage.setItem(keyFor(workspace),JSON.stringify(next))
+      writeDirectory(workspace,next)
       setData(next)
       setFailed(false)
       return true
@@ -65,7 +75,7 @@ function DirectoryView({workspace,initialTopic,idea}:{workspace:string;initialTo
     setQuery('');setExpertise('');setTopic('');setYears('');setAvailable('')
   }
   function view(p:Profile) {
-    setId(p.id)
+    setAttach(false);setId(p.id)
     setMessage('')
     setNote('')
     setProject(projects.find(x=>x.id===requested)?.id??projects.find(x=>x.opportunityId===idea)?.id??data!.links.find(l=>l.guest===p.id)?.project??'')
@@ -89,8 +99,8 @@ function DirectoryView({workspace,initialTopic,idea}:{workspace:string;initialTo
       <span>{p.years} {t('years of experience','سنوات خبرة')}</span>
       <span className={p.availability===0?'text-success-ink':'text-ink-muted'}>{availability[p.availability][locale]}</span>
     </div>
-    <p className="flex items-center gap-2"><GraduationCap className="size-4 shrink-0"/>{p.qualification[locale]}</p>
-    <p className="flex items-center gap-2"><Languages className="size-4 shrink-0"/>{p.languages[locale]}</p>
+    {p.qualification[locale]&&<p className="flex items-center gap-2"><GraduationCap className="size-4 shrink-0"/>{p.qualification[locale]}</p>}
+    {p.languages[locale]&&<p className="flex items-center gap-2"><Languages className="size-4 shrink-0"/>{p.languages[locale]}</p>}
     <p className="font-medium">{p.discussion[locale]}</p>
     <p className="text-caption text-ink-muted">{p.topics.map(i=>areas[i][locale]).join(' · ')}</p>
   </div>
@@ -102,22 +112,25 @@ function DirectoryView({workspace,initialTopic,idea}:{workspace:string;initialTo
         <h1 className="text-h3 font-semibold">{title} · {panel==='invitations'?data.invitations.length:results.length}</h1>
         <p className="mt-1 text-small text-ink-muted">{demo && translate('studio.demoFictional')+' · '}{simulated}</p>
       </div>
+      {!panel && <ButtonLink variant="secondary" to="/connect/join">{t('Contributor portal','بوابة المساهمين')}</ButtonLink>}
       {!panel && <Button onClick={()=>{setId('');setModal('new')}}><UserPlus className="size-4"/>{t('Register voluntarily','التسجيل الطوعي')}</Button>}
     </header>
     {!modal && storageError}
     {panel==='invitations'? <>
       {!data.invitations.length && <ButtonLink variant="secondary" to={paths.studio.section(workspace,'connect')}>{t('Choose your first guest','اختر أول ضيف')}</ButtonLink>}
       {data.invitations.map(inv=>{
-        const person = data.profiles.find(p=>p.id===inv.guest)!
+        const person = data.profiles.find(p=>p.id===inv.guest)
+        const disclosure=inv.status===1?releasedFields(workspace,inv.guest,inv.id):undefined
         return <article key={inv.id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-line bg-surface p-4">
           <div className="grid min-w-0 gap-1">
-            <button className="text-start font-semibold hover:underline" onClick={()=>view(person)}>{person.name[locale]}</button>
+            {person?<button className="text-start font-semibold hover:underline" onClick={()=>view(person)}>{person.name[locale]}</button>:<span>{t('Withdrawn profile','ملف منسحب')}</span>}
+            {disclosure&&<p>{[disclosure.name,disclosure.title].filter(Boolean).join(' · ')}</p>}
             <p>{projects.find(p=>p.id===inv.project)?.title??inv.project}</p>
             <p className="text-small break-words">{inv.note}</p>
             <p className="text-small text-ink-muted">{new Date(inv.date).toLocaleDateString(locale)} · {states[inv.status][locale]}</p>
           </div>
           {!inv.status && <div className="flex flex-wrap gap-2">
-            {[1,2,3].map(status=><Button key={status} size="sm" variant="secondary" onClick={()=>commit({...data,invitations:data.invitations.map(i=>i.id===inv.id?{...i,status}:i)})}>
+            {(inv.guest.startsWith('portal-')?[3]:[1,2,3]).map(status=><Button key={status} size="sm" variant="secondary" onClick={()=>commit({...data,invitations:data.invitations.map(i=>i.id===inv.id?{...i,status}:i)})}>
               {[ '',t('Simulate acceptance','محاكاة القبول'),t('Simulate decline','محاكاة الرفض'),t('Cancel invitation','إلغاء الدعوة')][status]}
             </Button>)}
           </div>}
@@ -168,12 +181,12 @@ function DirectoryView({workspace,initialTopic,idea}:{workspace:string;initialTo
       }}/> : guest && <div className="grid gap-3 [overflow-wrap:anywhere]">
         <p>{guest.title[locale]} · {guest.fictional?t('Fictional profile','ملف خيالي'):t('Local profile','ملف محلي')}</p>
         {detail(guest)}
-        <p>{roles[guest.role??3][locale]} · {guest.tags}</p>
+                {guest.portal?<p>{[guest.bio,guest.formats,guest.tags].filter(Boolean).join(' · ')}</p>:<p>{roles[guest.role??3][locale]} · {guest.tags}</p>}
         <p>{t('Collaboration','التعاون')} · {guest.interests||'—'} · {t('Sponsorship','الرعاية')} · {guest.sponsorship||'—'}</p>
         <p className="text-caption">{t('Simulation only. Identity','محاكاة فقط. الهوية')} · {guest.identityDemo?t('Simulated review','مراجعة تجريبية'):t('Unchecked','غير متحققة')} · {t('Qualifications','المؤهلات')} · {guest.qualificationDemo?t('Simulated review','مراجعة تجريبية'):t('Unchecked','غير متحققة')}</p>
         <div className="flex flex-wrap gap-2">
           <Button size="sm" variant="secondary" onClick={()=>toggle(id)}>{saved?t('Remove from shortlist','إزالة من القائمة'):t('Add to shortlist','إضافة للقائمة المختصرة')}</Button>
-          <Button size="sm" variant="ghost" onClick={()=>setModal('edit')}>{t('Edit profile','تعديل الملف')}</Button>
+          {!guest.portal&&<Button size="sm" variant="ghost" onClick={()=>setModal('edit')}>{t('Edit profile','تعديل الملف')}</Button>}
         </div>
         <h3 className="border-t border-line pt-3 font-semibold">{t('Episode projects','مشاريع الحلقات')}</h3>
         {data.links.filter(l=>l.guest===id).map(l=><p key={l.project} className="text-small">{t('Linked','مرتبط')} · {projects.find(p=>p.id===l.project)?.title}</p>)}
@@ -191,8 +204,17 @@ function DirectoryView({workspace,initialTopic,idea}:{workspace:string;initialTo
           {linked&&<ButtonLink to={production+'?episode='+project}>{t('Open episode brief','فتح موجز الحلقة')}</ButtonLink>}
           <label>{t('Invitation note','نص الدعوة')}<textarea className={field} rows={2} maxLength={500} value={note} onChange={e=>setNote(e.target.value)}/></label>
           <p className="text-small text-ink-muted">{simulated}</p>
-          <Button disabled={!project||invited||guest.availability===2} onClick={()=>{
-            if(commit({...data,invitations:[{id:crypto.randomUUID(),guest:id,project,note:note.trim(),status:0,date:new Date().toISOString()},...data.invitations]})) {
+          {guest.portal&&<label><input type="checkbox" checked={attach} onChange={e=>setAttach(e.target.checked)}/> {t('Include a copy of the episode brief','إرفاق نسخة من موجز الحلقة')}</label>}
+          {guest.portal&&!guest.canInvite&&<p>{t('Invitations paused','الدعوات متوقفة')}</p>}
+          <Button disabled={!project||invited||guest.availability===2||guest.canInvite===false} onClick={()=>{
+            let brief=''
+            try{
+              if(guest.portal){
+                prepare_invitation(workspace,id,project)
+                if(attach)brief=JSON.parse(localStorage.getItem('studio:episode:'+workspace+':'+project)??'{}').brief??''
+              }
+            }catch{setFailed(true);return}
+            if(commit({...data,invitations:[{id:crypto.randomUUID(),guest:id,project,episodeTitle:projects.find(x=>x.id===project)?.title,brief,note:note.trim(),status:0,date:new Date().toISOString()},...data.invitations]})) {
               setNote('')
               setMessage(t('Simulated invitation saved','تم حفظ الدعوة التجريبية'))
             }

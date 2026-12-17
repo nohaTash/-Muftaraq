@@ -187,9 +187,14 @@ function Detail({p,assets,reload,edit}:{p:StudioProject;assets:StudioMediaAsset[
   const [busy,wait]=useState(false)
   const [params]=useSearchParams()
   const path=useLocation().pathname
-  const [directory]=useState(()=>readDirectory(w))
+  const [directory,setDirectory]=useState(()=>readDirectory(w))
+  useEffect(()=>{
+    const sync=()=>setDirectory(readDirectory(w))
+    window.addEventListener('storage',sync)
+    return ()=>window.removeEventListener('storage',sync)
+  },[w])
   const guests=directory.profiles.filter(x=>directory.links.some(l=>l.guest===x.id&&l.project===p.id))
-  const signature=JSON.stringify({d,p,guests})
+  const signature=JSON.stringify({d,p,guests:guests.map(g=>g.portal?{id:g.id}:g)})
   const item=assets.find(a=>a.id===d.media)
   function patch(change:Partial<Draft>){
     const next={...d,...change}
@@ -220,7 +225,7 @@ function Detail({p,assets,reload,edit}:{p:StudioProject;assets:StudioMediaAsset[
     if(!canPublish||!blob)return
     wait(true)
     try{
-      const version={key,id:crypto.randomUUID(),date:new Date().toISOString(),project:p,draft:d,signature,guests,approved:true,original:blob}
+      const version={key,id:crypto.randomUUID(),date:new Date().toISOString(),project:p,draft:d,signature,guests:guests.filter(g=>!g.portal),approved:true,original:blob}
       await publish(version,duration);history([...versions,version]);approve('')
     }catch{fail(true)}finally{wait(false)}
   }
