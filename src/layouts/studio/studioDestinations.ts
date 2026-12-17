@@ -5,6 +5,8 @@ import { paths, type StudioSection } from '@/routes/paths'
 type StudioTab = {
   section: StudioSection
   label: TranslationKey
+  /** One short line under the tab saying what it is for. */
+  hint: TranslationKey
   panel?: string
 }
 
@@ -20,25 +22,25 @@ export const destinations: Destination[] = [
   {
     section: 'analytics', label: 'nav.studio.hub', icon: ChartLine,
     tabs: [
-      { section: 'analytics', label: 'nav.studio.analytics' },
-      { section: 'analytics', label: 'nav.studio.gaps', panel: 'gaps' },
-      { section: 'opportunities', label: 'nav.studio.opportunities' },
-      { section: 'archive', label: 'nav.studio.insights' },
+      { section: 'analytics', label: 'nav.studio.analytics', hint: 'studio.tabHint.analytics' },
+      { section: 'analytics', label: 'nav.studio.gaps', hint: 'studio.tabHint.gaps', panel: 'gaps' },
+      { section: 'opportunities', label: 'nav.studio.opportunities', hint: 'studio.tabHint.opportunities' },
+      { section: 'archive', label: 'nav.studio.insights', hint: 'studio.tabHint.insights' },
     ],
   },
   {
     section: 'connect', label: 'nav.studio.connect', icon: CircleUser,
     tabs: [
-      { section: 'connect', label: 'nav.studio.directory' },
-      { section: 'connect', label: 'nav.studio.shortlist', panel: 'shortlist' },
-      { section: 'connect', label: 'nav.studio.invitations', panel: 'invitations' },
+      { section: 'connect', label: 'nav.studio.directory', hint: 'studio.tabHint.directory' },
+      { section: 'connect', label: 'nav.studio.shortlist', hint: 'studio.tabHint.shortlist', panel: 'shortlist' },
+      { section: 'connect', label: 'nav.studio.invitations', hint: 'studio.tabHint.invitations', panel: 'invitations' },
     ],
   },
   {
     section: 'content', label: 'nav.studio.workspace', icon: AudioLines,
     tabs: [
-      { section: 'content', label: 'nav.studio.library' },
-      { section: 'production', label: 'nav.studio.preparation' },
+      { section: 'content', label: 'nav.studio.library', hint: 'studio.tabHint.library' },
+      { section: 'production', label: 'nav.studio.preparation', hint: 'studio.tabHint.preparation' },
     ],
   },
   { section: 'settings', label: 'nav.studio.preferences', icon: Settings, tabs: [] },

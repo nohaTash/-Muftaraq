@@ -98,23 +98,43 @@ export function StudioShell() {
         {workspace ? (
           <>
             {destination.tabs.length > 0 && (
-              <nav aria-label={sectionLabel} className="mb-4 flex flex-wrap gap-x-1 gap-y-1 border-b border-line">
-                {destination.tabs.map((tab) => (
-                  <Link
-                    key={tab.label}
-                    to={tabPath(workspaceId, tab)}
-                    aria-current={activeTab === tab ? 'page' : undefined}
-                    className={cn(
-                      'pressable relative flex min-h-11 items-center rounded-xs px-1 text-body',
-                      activeTab === tab ? 'font-semibold text-ink' : 'text-ink-muted hover:text-ink',
-                    )}
-                  >
-                    {t(tab.label)}
-                    {activeTab === tab && (
-                      <span aria-hidden="true" className="brand-path absolute inset-x-0 bottom-0 h-[3px] rounded-full" />
-                    )}
-                  </Link>
-                ))}
+              // The section's tabs as a path: numbered stops on one brand line, each with its purpose.
+              <nav aria-label={sectionLabel} className="-mx-1 mb-5 overflow-x-auto px-1 pb-1">
+                <ol className="relative flex min-w-max gap-2">
+                  <span aria-hidden="true" className="brand-path absolute inset-x-6 top-[22px] h-0.5 rounded-full opacity-40" />
+                  {destination.tabs.map((tab, i) => {
+                    const current = activeTab === tab
+                    return (
+                      <li key={tab.label} className="relative min-w-44 flex-1">
+                        <Link
+                          to={tabPath(workspaceId, tab)}
+                          aria-current={current ? 'page' : undefined}
+                          aria-label={t(tab.label)}
+                          className={cn(
+                            'pressable group flex h-full items-start gap-3 rounded-md border px-3 py-2.5 transition-colors',
+                            current ? 'studio-step-current border-transparent shadow-sm' : 'border-line bg-surface hover:border-line-strong',
+                          )}
+                        >
+                          <span
+                            aria-hidden="true"
+                            className={cn(
+                              'flex size-6 shrink-0 items-center justify-center rounded-full text-caption font-semibold tabular-nums',
+                              current ? 'brand-path text-white' : 'border border-line bg-canvas text-ink-muted group-hover:text-ink',
+                            )}
+                          >
+                            {i + 1}
+                          </span>
+                          <span aria-hidden="true" className="min-w-0">
+                            <span className={cn('block text-body leading-snug', current ? 'font-semibold text-ink' : 'text-ink-muted group-hover:text-ink')}>
+                              {t(tab.label)}
+                            </span>
+                            <span className="mt-0.5 block text-caption text-ink-muted">{t(tab.hint)}</span>
+                          </span>
+                        </Link>
+                      </li>
+                    )
+                  })}
+                </ol>
               </nav>
             )}
             <Outlet />

@@ -188,6 +188,16 @@ export const ar = {
   'studio.dashboard.filteredBy': 'تصفية نشطة:',
   'studio.dashboard.clearFilters': 'مسح المرشحات',
   'studio.dashboard.removeFilter': 'إزالة المرشح',
+  // Studio section tabs: one line under each tab
+  'studio.tabHint.analytics': 'من يسمع، وماذا يطلب',
+  'studio.tabHint.gaps': 'أين الطلب أكبر من التغطية',
+  'studio.tabHint.opportunities': 'أفكار حلقات مرتّبة حسب الأولوية',
+  'studio.tabHint.insights': 'ما يُعاد استخدامه من الأرشيف',
+  'studio.tabHint.directory': 'ابحث عن خبير أو ضيف',
+  'studio.tabHint.shortlist': 'الضيوف الذين حفظتهم',
+  'studio.tabHint.invitations': 'الدعوات وردودها',
+  'studio.tabHint.library': 'كل حلقاتك في مكان واحد',
+  'studio.tabHint.preparation': 'الموجز والبحث والمراجع',
   // Studio home: the welcome map and the episode road
   'studio.home.welcome': 'أهلًا في استوديو مُفترق',
   'studio.home.lead': 'من هنا يتفرّع طريق حلقتك إلى ثلاث محطات: تكتشف ما يحتاجه جمهورك، تلاقي ضيفك، ثم تجهّز حلقتك. ابدأ من أي محطة تناسبك.',

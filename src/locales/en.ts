@@ -174,6 +174,16 @@ export const en: Dictionary = {
   'studio.dashboard.filteredBy': 'Active filters:',
   'studio.dashboard.clearFilters': 'Clear filters',
   'studio.dashboard.removeFilter': 'Remove filter',
+  // Studio section tabs: one line under each tab
+  'studio.tabHint.analytics': 'Who listens, and what they ask for',
+  'studio.tabHint.gaps': 'Where demand outruns coverage',
+  'studio.tabHint.opportunities': 'Episode ideas, ranked',
+  'studio.tabHint.insights': 'What the archive can give back',
+  'studio.tabHint.directory': 'Find an expert or guest',
+  'studio.tabHint.shortlist': 'Guests you have saved',
+  'studio.tabHint.invitations': 'Invitations and replies',
+  'studio.tabHint.library': 'All your episodes in one place',
+  'studio.tabHint.preparation': 'Brief, research and sources',
   // Studio home: the welcome map and the episode road
   'studio.home.welcome': 'Welcome to MUFTARAQ Studio',
   'studio.home.lead': 'From here your episode’s path forks into three stops: discover what your audience needs, meet your guest, then prepare your episode. Start from whichever stop suits you.',

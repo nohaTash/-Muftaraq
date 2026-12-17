@@ -86,3 +86,9 @@
     radial-gradient(ellipse 45% 55% at 50% 18%, color-mix(in srgb, var(--violet) 14%, transparent), transparent 70%),
     var(--wash);
 }
+
+/* Current stop in a section's tab path. */
+[data-surface='studio'] .studio-step-current {
+  background-image: var(--wash);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--violet) 35%, var(--mf-line));
+}

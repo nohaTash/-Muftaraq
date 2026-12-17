@@ -44,7 +44,7 @@ function Demo() {
   const [data] = useState(()=>loadDemo(DEMO_WORKSPACE_ID))
   const rows = rank(data)
   return <>
-    <p className="rounded-sm bg-elevated px-3 py-2 text-small">
+    <p className="self-start rounded-full border border-warning/40 bg-warning/10 px-3 py-1 text-caption font-medium text-warning-ink">
       {text('Fictional demo · Synthetic sessions, November 1–28, 2026 · 3 programs, 12 episodes','عرض خيالي · جلسات محاكاة من ١ إلى ٢٨ نوفمبر ٢٠٢٦ · ٣ برامج و١٢ حلقة')}
     </p>
     {section==='archive'? <Archive rows={rows} data={data}/> :
@@ -90,13 +90,25 @@ function Gaps({rows,data}:Props) {
       <Panel title={text('Topic relationships','ترابط المواضيع')} description={text('Select a topic to isolate shared gaps. Line weight reflects requests.','اختر موضوعًا لعرض الفجوات المشتركة. سمك الخط يعكس عدد الطلبات.')}>
         <div dir="ltr" className="relative h-56">
           <svg aria-hidden="true" className="absolute size-full" viewBox="0 0 100 100" preserveAspectRatio="none">
-            {connected.map(row=><line key={row.gap.id} x1={positions[row.gap.topic][0]} y1={positions[row.gap.topic][1]}
-              x2={positions[row.gap.related][0]} y2={positions[row.gap.related][1]} stroke={row===current?'var(--violet)':'var(--mf-line-strong)'}
-              vectorEffect="non-scaling-stroke" strokeWidth={1+row.requests/35}/>)}
+            <defs>
+              <linearGradient id="gap-link" x1="0" y1="0" x2="100" y2="0" gradientUnits="userSpaceOnUse">
+                <stop offset="0" stopColor="var(--mf-brand-blue)"/><stop offset="0.5" stopColor="var(--mf-brand-violet)"/><stop offset="1" stopColor="var(--mf-brand-rose)"/>
+              </linearGradient>
+            </defs>
+            {/* Curved paths, like the forks elsewhere; the selected gap glows in the brand gradient. */}
+            {connected.map(row=>{
+              const [x1,y1]=positions[row.gap.topic], [x2,y2]=positions[row.gap.related]
+              const bend=((x2-x1)+(y2-y1))*0.18
+              return <path key={row.gap.id} d={`M${x1} ${y1} Q${(x1+x2)/2+bend} ${(y1+y2)/2-bend} ${x2} ${y2}`} fill="none"
+                stroke={row===current?'url(#gap-link)':'var(--mf-line-strong)'} opacity={row===current?1:0.45} strokeLinecap="round"
+                vectorEffect="non-scaling-stroke" strokeWidth={(row===current?2:1)+row.requests/35}/>
+            })}
           </svg>
           {data.topics.map((name,i)=><button key={i} aria-pressed={focus===i}
             onClick={()=>setFocus(focus===i?null:i)} style={{left:positions[i][0]+'%',top:positions[i][1]+'%'}}
-            className="absolute max-w-[33%] -translate-x-1/2 -translate-y-1/2 rounded-full border border-line bg-elevated p-2 text-caption font-semibold aria-pressed:bg-accent aria-pressed:text-on-accent">{name[locale]}</button>)}
+            className={'absolute max-w-[33%] -translate-x-1/2 -translate-y-1/2 rounded-full border px-3 py-1.5 text-caption font-semibold shadow-sm transition-colors '+
+              (current && (current.gap.topic===i||current.gap.related===i) ? 'border-brand-violet bg-surface text-ink' : 'border-line bg-surface text-ink-muted')+
+              ' aria-pressed:brand-path aria-pressed:border-transparent aria-pressed:text-white'}>{name[locale]}</button>)}
         </div>
       </Panel>
       <Panel title={text('Evidence','الأدلة')}>
@@ -125,7 +137,15 @@ function Ideas({rows,data}:Props) {
   return <div className="grid items-start gap-4 lg:grid-cols-2">
     <Panel title={text('Ranked episode ideas','أفكار الحلقات حسب الأولوية')} description={text('Score = 50% demand + 30% uncovered airtime + 20% audience share.','الدرجة = ٥٠٪ الطلب + ٣٠٪ زمن المحتوى غير المغطى + ٢٠٪ حصة الجمهور.')}>
       <div className="grid gap-2">{rows.map((item,i)=><Link key={item.idea.id} className={option} aria-current={item===row} to={ideaUrl(item)}>
-        <span className="float-end ms-2 font-semibold">{item.score}/100</span>{i+1}. {item.idea.title[locale]}
+        <span className="flex items-baseline gap-2">
+          <span className="text-caption font-semibold text-ink-muted tabular-nums">{i+1}</span>
+          <span className="flex-1 font-medium text-ink">{item.idea.title[locale]}</span>
+          <span className="font-semibold tabular-nums">{item.score}<span className="text-caption font-normal text-ink-muted">/100</span></span>
+        </span>
+        {/* Score as a stretch of the brand path */}
+        <span aria-hidden="true" className="mt-2 block h-1.5 overflow-hidden rounded-full bg-elevated">
+          <span className="brand-path block h-full rounded-full" style={{width:item.score+'%'}}/>
+        </span>
       </Link>)}</div>
     </Panel>
     <Panel title={row.idea.title[locale]} description={row.program.name[locale]+' · '+data.topics[row.gap.topic][locale]}>
@@ -134,13 +154,28 @@ function Ideas({rows,data}:Props) {
         <p>{text('Audience share','حصة الجمهور')} · {row.interest}%</p>
         <Link className={link} to={gapUrl(row)}>{text('Inspect gap','عرض الفجوة')}</Link>
         <Link className={link} to={archiveUrl(row)}>{row.source.reuse[locale]} · {row.source.title[locale]}</Link>
-        <ButtonLink variant="secondary" to={paths.studio.section(DEMO_WORKSPACE_ID,'connect')+'?topic='+row.gap.topic+'&idea='+row.idea.id}>
-          {text('Find guests','البحث عن ضيوف')}
-        </ButtonLink>
-        {error ? <Button onClick={()=>void reload()}>{text('Could not save or load. Retry','تعذر الحفظ أو التحميل. أعد المحاولة')}</Button> :
-          existing ? <><p role="status">{text('Linked project','المشروع المرتبط')} · {existing.title}</p>
-            <ButtonLink to={route('production')+'?episode='+existing.id}>{text('Open episode preparation','فتح إعداد الحلقة')}</ButtonLink></> :
-          <Button disabled={saving||loading} onClick={createEpisode}>{text('Create episode project','إنشاء مشروع حلقة')}</Button>}
+      </div>
+      {/* The idea's next step forks in two: a guest (Connect) or the episode itself (Workspace). */}
+      <div className="mt-5 border-t border-line pt-4">
+        <p className="text-small font-semibold text-ink">{text('Your idea forks here','من هنا تتفرّع فكرتك')}</p>
+        <IdeaFork/>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="rounded-md border border-line p-3" style={{background:'color-mix(in srgb, var(--peach) 10%, var(--mf-surface))'}}>
+            <p className="text-caption text-ink-muted">{text('Meet the right guest','لاقِ ضيفك المناسب')}</p>
+            <ButtonLink className="mt-2 w-full" variant="secondary" to={paths.studio.section(DEMO_WORKSPACE_ID,'connect')+'?topic='+row.gap.topic+'&idea='+row.idea.id}>
+              {text('Find guests','البحث عن ضيوف')}
+            </ButtonLink>
+          </div>
+          <div className="rounded-md border border-line p-3" style={{background:'color-mix(in srgb, var(--violet) 10%, var(--mf-surface))'}}>
+            <p className="text-caption text-ink-muted">{text('Prepare the episode','جهّز الحلقة')}</p>
+            <div className="mt-2 grid gap-2">
+              {error ? <Button onClick={()=>void reload()}>{text('Could not save or load. Retry','تعذر الحفظ أو التحميل. أعد المحاولة')}</Button> :
+                existing ? <><p role="status" className="text-small">{text('Linked project','المشروع المرتبط')} · {existing.title}</p>
+                  <ButtonLink to={route('production')+'?episode='+existing.id}>{text('Open episode preparation','فتح إعداد الحلقة')}</ButtonLink></> :
+                <Button disabled={saving||loading} onClick={createEpisode}>{text('Create episode project','إنشاء مشروع حلقة')}</Button>}
+            </div>
+          </div>
+        </div>
       </div>
     </Panel>
   </div>
@@ -161,9 +196,14 @@ function Archive({rows,data}:Props) {
     {!current ? <p role="status">{text('No matching records','لا توجد نتائج')}</p> :
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <Panel title={text('Historical timeline','التسلسل الزمني')+' · '+visible.length}>
-          <ol className="space-y-2 border-s-2 border-line ps-3">{visible.map(r=><li key={r.source.id}>
-            <Link className={option} to={archiveUrl(r)} aria-current={r===current}><strong className="me-4">{r.source.year}</strong>{r.source.title[locale]}</Link>
-          </li>)}</ol>
+          {/* The archive as a path through time: a brand line with a stop per record. */}
+          <ol className="relative space-y-2 ps-6">
+            <span aria-hidden="true" className="absolute inset-y-3 start-[7px] w-0.5 rounded-full bg-[linear-gradient(180deg,var(--mf-brand-blue),var(--mf-brand-violet),var(--mf-brand-rose))] opacity-60"/>
+            {visible.map(r=><li key={r.source.id} className="relative">
+              <span aria-hidden="true" className={'absolute -start-6 top-1/2 size-4 -translate-y-1/2 rounded-full border-[3px] bg-canvas '+(r===current?'border-brand-violet':'border-line')}/>
+              <Link className={option} to={archiveUrl(r)} aria-current={r===current}><strong className="me-4 tabular-nums">{r.source.year}</strong>{r.source.title[locale]}</Link>
+            </li>)}
+          </ol>
         </Panel>
         <Panel title={current.source.title[locale]} description={current.source.year+' · '+data.topics[current.gap.topic][locale]}>
           <div className="grid gap-4">
@@ -176,4 +216,23 @@ function Archive({rows,data}:Props) {
         </Panel>
       </div>}
   </>
+}
+/** The studio's curved fork, small: one stem splitting toward the two next steps. */
+function IdeaFork() {
+  return <div aria-hidden="true" className="relative hidden h-10 sm:block">
+    <svg viewBox="0 0 100 100" preserveAspectRatio="none" fill="none" className="absolute inset-0 size-full overflow-visible">
+      <defs>
+        <linearGradient id="idea-guest" x1="0" y1="0" x2="0" y2="100" gradientUnits="userSpaceOnUse">
+          <stop offset="0.3" stopColor="var(--mf-brand-violet)"/><stop offset="1" stopColor="var(--peach)"/>
+        </linearGradient>
+        <linearGradient id="idea-episode" x1="0" y1="0" x2="0" y2="100" gradientUnits="userSpaceOnUse">
+          <stop offset="0.3" stopColor="var(--mf-brand-violet)"/><stop offset="1" stopColor="var(--violet)"/>
+        </linearGradient>
+      </defs>
+      <path d="M50 0 V35" stroke="var(--mf-brand-violet)" strokeWidth="3" strokeLinecap="round" vectorEffect="non-scaling-stroke"/>
+      <path d="M50 35 C50 70 25 65 25 100" stroke="url(#idea-guest)" strokeWidth="3" strokeLinecap="round" vectorEffect="non-scaling-stroke"/>
+      <path d="M50 35 C50 70 75 65 75 100" stroke="url(#idea-episode)" strokeWidth="3" strokeLinecap="round" vectorEffect="non-scaling-stroke"/>
+    </svg>
+    <span className="absolute start-1/2 top-[35%] size-3 -translate-y-1/2 rounded-full border-[3px] border-brand-violet bg-canvas ltr:-translate-x-1/2 rtl:translate-x-1/2"/>
+  </div>
 }
