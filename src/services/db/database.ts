@@ -4,9 +4,16 @@
  * (spec ch.18: "Repository layer isolates persistence").
  */
 export const DB_NAME = 'muftaraq'
-export const DB_VERSION = 1
+export const DB_VERSION = 3
 
-export type StoreName = 'sessions' | 'intervals' | 'progress' | 'balance'
+export type StoreName =
+  | 'sessions'
+  | 'intervals'
+  | 'progress'
+  | 'balance'
+  | 'studioProjects'
+  | 'studioMedia'
+  | 'studioMediaFiles'
 
 let dbPromise: Promise<IDBDatabase> | null = null
 
@@ -23,6 +30,17 @@ export function openDatabase(): Promise<IDBDatabase> {
       }
       if (!db.objectStoreNames.contains('progress')) db.createObjectStore('progress', { keyPath: 'contentId' })
       if (!db.objectStoreNames.contains('balance')) db.createObjectStore('balance', { keyPath: 'date' })
+      if (!db.objectStoreNames.contains('studioProjects')) {
+        const projects = db.createObjectStore('studioProjects', { keyPath: 'id' })
+        projects.createIndex('byWorkspace', 'workspaceId')
+      }
+      if (!db.objectStoreNames.contains('studioMedia')) {
+        const media = db.createObjectStore('studioMedia', { keyPath: 'id' })
+        media.createIndex('byWorkspace', 'workspaceId')
+      }
+      if (!db.objectStoreNames.contains('studioMediaFiles')) {
+        db.createObjectStore('studioMediaFiles', { keyPath: 'id' })
+      }
     }
     request.onsuccess = () => resolve(request.result)
     request.onerror = () => reject(request.error)
@@ -44,9 +62,18 @@ export async function withStore<T>(
   mode: IDBTransactionMode,
   work: (store: IDBObjectStore) => Promise<T> | T,
 ): Promise<T> {
+  return withStores([name], mode, (tx) => work(tx.objectStore(name)))
+}
+
+/** Runs work across multiple stores in one atomic transaction. */
+export async function withStores<T>(
+  names: StoreName[],
+  mode: IDBTransactionMode,
+  work: (tx: IDBTransaction) => Promise<T> | T,
+): Promise<T> {
   const db = await openDatabase()
-  const tx = db.transaction(name, mode)
-  const result = await work(tx.objectStore(name))
+  const tx = db.transaction(names, mode)
+  const result = await work(tx)
   await new Promise<void>((resolve, reject) => {
     tx.oncomplete = () => resolve()
     tx.onerror = () => reject(tx.error)

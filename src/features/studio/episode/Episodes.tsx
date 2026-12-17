@@ -1,0 +1,298 @@
+import {useEffect,useState,type ReactNode} from 'react'
+import {useLocation,useNavigate,useSearchParams} from 'react-router'
+import {Button,ButtonLink} from '@/components/ui/Button'
+import {useStudioLocation} from '@/layouts/studio/useStudioLocation'
+import {usePreferences} from '@/stores/preferencesStore'
+import {useT} from '@/hooks/useT'
+import {paths} from '@/routes/paths'
+import {DEMO_WORKSPACE_ID} from '@/data/seed/studioDemo'
+import {studioProjectRepository} from '@/services/repositories/studioProjectRepository'
+import {studioMediaRepository} from '@/services/repositories/studioMediaRepository'
+import type {StudioProject,CreateStudioProject} from '@/types/studio'
+import type {StudioMediaAsset} from '@/types/studioMedia'
+import {field,useLanguage} from '../connect/ProfileForm'
+import {areas,readDirectory} from '../connect/directory'
+import {loadDemo} from '../intelligence/model'
+import {useStudioProjects} from '../production/useStudioProjects'
+import {productionStageLabels} from '../production/productionStages'
+import {ProductionBoard} from '../production/ProductionBoard'
+import {ProjectFormDialog} from '../production/ProjectFormDialog'
+import {useStudioMediaAssets} from '../mediaLibrary/useStudioMediaAssets'
+import {MediaAssetFormDialog} from '../mediaLibrary/MediaAssetFormDialog'
+import {Research} from './Research'
+import {Brief} from './Brief'
+import {Timeline,Player} from './Timeline'
+import {empty,type Draft} from './types'
+import {historyFor,original,publish,ready,type Publication} from './storage'
+
+const base=(w:string)=>paths.studio.section(w,'production')
+const draftKey=(w:string,id:string)=>'studio:episode:'+w+':'+id
+function read(key:string):Draft{
+  return {...empty,...JSON.parse(localStorage.getItem(key)??'{}')}
+}
+export function Episodes({library}:{library?:ReactNode}){
+  const {workspaceId,section}=useStudioLocation()
+  const [params]=useSearchParams()
+  const lang=params.get('lang')
+  useEffect(()=>{if(lang==='ar'||lang==='en')usePreferences.getState().setLocale(lang)},[lang])
+  return <Index key={workspaceId} w={workspaceId} library={section==='content'?library:null}/>
+}
+
+function Index({w,library}:{w:string;library:ReactNode}){
+  const {t,locale}=useLanguage()
+  const tr=useT()
+  const {projects,loading,error,reload}=useStudioProjects(w)
+  const media=useStudioMediaAssets(w)
+  const [params]=useSearchParams()
+  const navigate=useNavigate()
+  const [query,search]=useState('')
+  const [stage,filter]=useState('')
+  const [dialog,edit]=useState<StudioProject|null|undefined>(params.get('new')==='1'?null:undefined)
+  useEffect(()=>{
+    if(params.get('new')!=='1')return
+    const next=new URLSearchParams(params)
+    next.delete('new')
+    navigate({search:next.toString()},{replace:true})
+  },[navigate,params])
+  const scratchKey=draftKey(w,'research-inbox')
+  const [scratch,setScratch]=useState(()=>read(scratchKey))
+  const [notice,setNotice]=useState('')
+  const begin=()=>{select('');edit(null)}
+  useEffect(()=>{
+    const refresh=()=>{void media.reload();show(undefined);select('')}
+    window.addEventListener('studio-media-change',refresh)
+    return ()=>window.removeEventListener('studio-media-change',refresh)
+  },[media.reload])
+  const [preview,show]=useState<Blob>()
+  const [asset,select]=useState('')
+  const [demo]=useState(()=>w===DEMO_WORKSPACE_ID?loadDemo(w):null)
+  const selected=params.has('episode')?projects.find(p=>p.id===params.get('episode')):projects[0]
+  const researching=!library&&(params.get('topic')==='new'||!projects.length)
+  const [board,refresh]=useState(0)
+  const open=(id:string)=>base(w)+'?episode='+encodeURIComponent(id)
+  const save=async(input:CreateStudioProject)=>{
+    const from=asset?media.assets.find(a=>a.id===asset):null
+    if(from)input={...input,description:input.description||from.description}
+    const p=dialog?await studioProjectRepository.update(w,dialog.id,input):await studioProjectRepository.create(w,input)
+    if(!dialog&&researching&&scratch.sources.length){
+      try{
+        localStorage.setItem(draftKey(w,p.id),JSON.stringify(scratch))
+        localStorage.removeItem(scratchKey)
+        setScratch(empty)
+      }catch{
+        setNotice(t('Project saved. Sources remain in the research inbox.','حُفظ المشروع وبقيت المراجع في البحث الجديد.'))
+      }
+    }
+    if(!dialog&&asset){
+      const m=media.assets.find(x=>x.id===asset)
+      try{if(m)localStorage.setItem(draftKey(w,p.id),JSON.stringify({...empty,media:m.id,rights:m.sourceRights}))}catch{navigate(open(p.id)+'&mediaError=1');return}
+    }
+    await reload();refresh(n=>n+1)
+    if(!dialog)navigate(open(p.id),{replace:params.has('new')})
+  }
+  const match=(str:string)=>str.toLowerCase().includes(query.trim().toLowerCase())
+  const shown=projects.filter(p=>{
+    const d=read(draftKey(w,p.id))
+    const m=media.assets.find(a=>a.id===d.media)
+    return (!stage||stage===p.stage)&&match([p.title,p.description,d.topic,m?.category,m?.tags.join(' ')].join(' '))
+  })
+  const [problem,fail]=useState(false)
+  return <div className="grid min-w-0 gap-4">
+    <header className="flex flex-wrap items-center gap-3">
+      <h1 className="me-auto text-h3 font-semibold">{tr(library?'nav.studio.library':'nav.studio.preparation')}</h1>
+      {!library&&projects.length>0&&<select className={field+' max-w-64'} aria-label={t('Episode','الحلقة')} value={researching?'':selected?.id??''} onChange={e=>navigate(open(e.target.value))}>
+        {(researching||!selected)&&<option value="" disabled>{t('Choose an episode','اختر حلقة')}</option>}
+        {projects.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}</select>}
+      <ButtonLink variant="secondary" to={paths.studio.section(w,'research')+'?topic=new'}>{t('New research topic','موضوع بحث جديد')}</ButtonLink>
+      <Button onClick={begin}>{t('New episode','حلقة جديدة')}</Button>
+    </header>
+    {notice&&<p role="alert">{notice}</p>}
+    {params.has('mediaError')&&<p role="alert">{t('Project saved. Attach the recording again.','حُفظ المشروع. أعد ربط التسجيل.')}</p>}
+    {(error||media.error)&&<Button onClick={()=>{void reload();void media.reload()}}>{t('Retry loading','إعادة التحميل')}</Button>}
+    {loading&&!projects.length?<p>{tr('state.loading')}</p>:library?<>
+      <div className="flex flex-wrap gap-2">
+        <input className={field+' flex-1 min-w-48'} type="search" placeholder={t('Episode, topic, category, #tag','حلقة، موضوع، فئة، #وسم')} value={query} onChange={e=>search(e.target.value.replace(/^#/,''))}/>
+        <select className={field+' max-w-48'} value={stage} onChange={e=>filter(e.target.value)}>
+          <option value="">{t('All stages','كل المراحل')}</option>
+          {Object.entries(productionStageLabels).map(([id,key])=><option key={id} value={id}>{tr(key)}</option>)}
+        </select>
+      </div>
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        {shown.map(p=><article className="grid content-between gap-2 rounded-md border border-line bg-surface p-4" key={p.id}>
+          <span className="text-small text-accent-ink">{tr(productionStageLabels[p.stage])}</span>
+          <h2 className="font-semibold">{p.title}</h2><p className="line-clamp-2 text-small">{p.description}</p>
+          <div className="flex gap-2"><ButtonLink size="sm" to={open(p.id)}>{t('Open workspace','فتح المساحة')}</ButtonLink><Button variant="ghost" size="sm" onClick={()=>edit(p)}>{t('Edit','تعديل')}</Button></div>
+        </article>)}
+      </div>
+      {!shown.length&&<p>{t('No matching projects','لا توجد مشاريع مطابقة')}</p>}
+      {demo&&!stage&&<details open={!projects.length}><summary className="cursor-pointer font-semibold">{tr('studio.demoFictional')} · 12</summary>
+        <div className="mt-3 grid gap-2 md:grid-cols-3">{demo.episodes.filter(x=>match(x.title[locale]+demo.topics[x.topic][locale])).map(x=>
+          <button className="rounded-sm border border-line bg-surface p-3 text-start hover:bg-elevated" key={x.id} onClick={async()=>{
+            const prior=projects.find(p=>p.description.includes('['+x.id+']'))
+            if(prior){navigate(open(prior.id));return}
+            try{
+              const p=await studioProjectRepository.create(w,{title:x.title[locale],description:demo.topics[x.topic][locale]+' ['+x.id+']',priority:'normal',dueDate:null})
+              localStorage.setItem(draftKey(w,p.id),JSON.stringify({...empty,topic:String(x.topic)}))
+              navigate(open(p.id))
+            }catch{fail(true)}
+          }}>{x.title[locale]}<span className="block text-caption text-ink-muted">{demo.topics[x.topic][locale]} · {x.minutes} {t('min · Open as project','دقيقة · فتح كمشروع')}</span></button>)}</div></details>}
+      {media.assets.length>0&&<div className="grid gap-2 rounded-md border border-line bg-surface p-3">
+        <select className={field} value={asset} onChange={async e=>{
+          const id=e.target.value;select(id);show(undefined)
+          if(id)try{show(await studioMediaRepository.getFile(w,id))}catch{fail(true)}
+        }}><option value="">{t('Preview a recording','معاينة تسجيل')}</option>{media.assets.map(m=><option key={m.id} value={m.id}>{m.title}</option>)}</select>
+        {preview&&<><Player blob={preview}/><Button onClick={()=>edit(null)}>{t('Create episode from recording','إنشاء حلقة من التسجيل')}</Button></>}
+      </div>}
+      {problem&&<p role="alert">{t('Local storage unavailable','تعذر التخزين المحلي')}</p>}
+      {library}
+    </>:researching?<section className="grid min-w-0 gap-3 rounded-md border border-line bg-surface p-4">
+      <h2 className="text-h4 font-semibold">{t('New research topic','موضوع بحث جديد')}</h2>
+      <p className="text-small text-ink-muted">{t('Search immediately. Saved references will accompany the episode you create here.','ابدأ البحث مباشرة. ستنتقل المراجع المحفوظة إلى الحلقة التي تنشئها هنا.')}</p>
+      <Research workspace={w} sources={scratch.sources} save={source=>{
+        const next={...scratch,sources:[...scratch.sources,source]}
+        try{localStorage.setItem(scratchKey,JSON.stringify(next));setScratch(next);setNotice('')}
+        catch{setNotice(t('Could not save reference. Check browser storage.','تعذر حفظ المرجع. تحقق من التخزين المحلي.'))}
+      }}/>
+      {scratch.sources.length>0&&<>
+        {scratch.sources.map(x=><p key={x.url}>{x.title}</p>)}
+        <Button onClick={begin}>{t('Create episode with references','إنشاء حلقة بالمراجع')} · {scratch.sources.length}</Button>
+      </>}
+    </section>:selected?<Detail key={selected.id} p={selected} assets={media.assets} reload={media.reload} edit={()=>edit(selected)}/>:
+      <ButtonLink to={paths.studio.section(w,'content')} variant="secondary">{t('Choose an episode from the library','اختر حلقة من المكتبة')}</ButtonLink>}
+    {!library&&<details onToggle={e=>{if(!e.currentTarget.open)void reload()}}><summary className="cursor-pointer font-semibold">{tr('nav.studio.production')}</summary>
+      <ProductionBoard key={board} workspaceId={w} onCreate={begin}/></details>}
+    <ProjectFormDialog open={dialog!==undefined} project={dialog??undefined} onClose={()=>edit(undefined)} onSave={save}/>
+  </div>
+}
+function Detail({p,assets,reload,edit}:{p:StudioProject;assets:StudioMediaAsset[];reload:()=>Promise<void>;edit:()=>void}){
+  const {t,locale}=useLanguage()
+  const w=p.workspaceId,key=draftKey(w,p.id)
+  const [d,set]=useState(()=>{
+    const draft=read(key)
+    if(w===DEMO_WORKSPACE_ID&&p.opportunityId&&!draft.topic){
+      const data=loadDemo(w)
+      const idea=data.opportunities.find(i=>i.id===p.opportunityId)
+      const gap=data.gaps.find(g=>g.id===idea?.gapId)
+      if(gap)draft.topic=String(gap.topic)
+    }
+    return draft
+  })
+  const [blob,file]=useState<Blob>()
+  const [time,seek]=useState(0)
+  const [duration,length]=useState(0)
+  const [failed,fail]=useState(false)
+  const [upload,dialog]=useState(false)
+  const [approved,approve]=useState('')
+  const [versions,history]=useState<Publication[]>([])
+  const [busy,wait]=useState(false)
+  const [params]=useSearchParams()
+  const path=useLocation().pathname
+  const [directory,setDirectory]=useState(()=>readDirectory(w))
+  useEffect(()=>{
+    const sync=()=>setDirectory(readDirectory(w))
+    window.addEventListener('storage',sync)
+    return ()=>window.removeEventListener('storage',sync)
+  },[w])
+  const guests=directory.profiles.filter(x=>directory.links.some(l=>l.guest===x.id&&l.project===p.id))
+  const signature=JSON.stringify({d,p,guests:guests.map(g=>g.portal?{id:g.id}:g)})
+  const item=assets.find(a=>a.id===d.media)
+  function patch(change:Partial<Draft>){
+    const next={...d,...change}
+    try{localStorage.setItem(key,JSON.stringify(next));set(next);approve('');fail(false)}catch{fail(true)}
+  }
+  useEffect(()=>{
+    let live=true
+    historyFor(key).then(list=>{if(live)history(list)}).catch(()=>fail(true))
+    return ()=>{live=false}
+  },[key])
+  useEffect(()=>{
+    let live=true
+    file(undefined);length(0);seek(0)
+    if(d.media)void (async()=>{
+      const id=key+':'+d.media
+      const existing=await original(id)
+      const source=existing??await original(id,await studioMediaRepository.getFile(w,d.media))
+      if(live)file(source)
+    })().catch(()=>fail(true))
+    return ()=>{live=false}
+  },[key,d.media,w])
+  const heading='cursor-pointer text-h4 font-semibold'
+  const panel='grid min-w-0 gap-3 rounded-md border border-line bg-surface p-4'
+  const editor=path.endsWith('branches')||params.get('tab')==='knowledge'
+  const review=['review','publishing'].includes(params.get('tab')??'')
+  const canPublish=ready(d,duration)&&!!blob&&approved===signature&&!failed&&!busy&&!versions.some(v=>v.signature===signature)
+  async function release(){
+    if(!canPublish||!blob)return
+    wait(true)
+    try{
+      const version={key,id:crypto.randomUUID(),date:new Date().toISOString(),project:p,draft:d,signature,guests:guests.filter(g=>!g.portal),approved:true,original:blob}
+      await publish(version,duration);history([...versions,version]);approve('')
+    }catch{fail(true)}finally{wait(false)}
+  }
+  return <>
+    <div className="studio-context rounded-md border border-line p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-h3 font-semibold">{p.title}</h2>
+        <span className="text-small">{versions.some(v=>v.signature===signature)?t('Published locally','منشورة محليًا'):t('Local draft','مسودة محلية')}</span>
+        <Button variant="secondary" size="sm" onClick={edit}>{t('Edit title and description','تعديل العنوان والوصف')}</Button>
+      </div>
+      <p className="my-2 whitespace-pre-line text-small">{p.description}</p>
+      <div className="grid items-end gap-2 md:grid-cols-[1fr_2fr_auto]">
+        <label>{t('Topic','الموضوع')}<select className={field} value={d.topic} onChange={e=>patch({topic:e.target.value})}>
+          <option value="">{t('Choose topic','اختر موضوعًا')}</option>{areas.map((a,i)=><option key={i} value={i}>{a[locale]}</option>)}</select></label>
+        <label>{t('Objective','الهدف')}<input className={field} value={d.objective} onChange={e=>patch({objective:e.target.value})}/></label>
+        <ButtonLink variant="secondary" to={paths.studio.section(w,'connect')+'?project='+p.id+'&topic='+d.topic}>{t('Find guests','اختيار الضيوف')}</ButtonLink>
+      </div>
+      {guests.map(g=><p key={g.id}>{g.name[locale]} · {g.title[locale]}</p>)}
+      {p.opportunityId&&<ButtonLink variant="ghost" to={paths.studio.section(w,'opportunities')+'?idea='+p.opportunityId}>{t('Linked opportunity','الفرصة المرتبطة')}</ButtonLink>}
+    </div>
+    {failed&&<p role="alert">{t('Storage failed. Check local capacity.','تعذر الحفظ. تحقق من سعة التخزين.')}</p>}
+    <details className={panel} open={!editor&&!review}>
+      <summary className={heading}>{t('Research intelligence','البحث العلمي والمصادر')}</summary>
+      <div className="mt-4"><Research workspace={w} sources={d.sources} save={s=>patch({sources:[...d.sources,s]})}/></div>
+    </details>
+    <details className={panel}><summary className={heading}>{t('Brief, evidence and questions','الموجز والأدلة والأسئلة')} · {d.sources.length}</summary>
+      <div className="mt-3">{guests.map(g=><p key={g.id}>{g.name[locale]} · {g.discussion[locale]}</p>)}<Brief d={d} patch={patch}/></div>
+    </details>
+    <details className={panel} open={editor}><summary className={heading}>{t('Recording and knowledge editor','التسجيل ومحرر المعرفة')}</summary>
+      <div className="mt-3 grid min-w-0 gap-3">
+        <div className="flex flex-wrap items-end gap-2">
+          <select className={field+' min-w-40 flex-1'} value={d.media} onChange={e=>{
+            const id=e.target.value
+            patch({media:id,rights:assets.find(x=>x.id===id)?.sourceRights??'',review:''})
+          }}>
+            <option value="">{t('Choose recording','اختر التسجيل')}</option>
+            {d.media&&!item&&<option value={d.media}>{t('Preserved original','التسجيل الأصلي المحفوظ')}</option>}
+            {assets.map(a=><option key={a.id} value={a.id}>{a.title} · {a.category}</option>)}
+          </select>
+          <Button onClick={()=>dialog(true)}>{t('Upload','رفع ملف')}</Button>
+        </div>
+        {blob&&<Player blob={blob} onDuration={length} onTime={seek}/>}
+        {d.media&&!blob&&<p>{t('Recording unavailable or loading','جارٍ تحميل التسجيل أو أنه غير متاح')}</p>}
+        <Timeline d={d} patch={patch} time={time} duration={duration}/>
+      </div>
+    </details>
+    <details className={panel} open={review}><summary className={heading}>{t('Review and local publication','المراجعة والنشر المحلي')}</summary>
+      <div className="mt-4 grid gap-3">
+        <label>{t('Rights and permissions','الحقوق والأذونات')}<input className={field} value={d.rights} onChange={e=>patch({rights:e.target.value})}/></label>
+        <label>{t('Editorial review','المراجعة التحريرية')}<textarea className={field} value={d.review} onChange={e=>patch({review:e.target.value})}/></label>
+        <select className={field} value={d.visibility} onChange={e=>patch({visibility:e.target.value})}>
+          <option value="internal">{t('Internal','داخلي')}</option><option value="unlisted">{t('Unlisted','غير مدرج')}</option><option value="public">{t('Public · local only','عام · محلي فقط')}</option>
+        </select>
+        {!ready(d,duration)&&<p>{t('Requires objective, brief, valid timed segments, recording, checked statistics, rights and review.','يلزم هدف وموجز وتسجيل ومقاطع صالحة ومراجعة الأرقام والحقوق والتحرير.')}</p>}
+        <label><input type="checkbox" disabled={!ready(d,duration)} checked={approved===signature} onChange={e=>approve(e.target.checked?signature:'')}/> {t('I confirm rights clearance and approve this version','أؤكد امتلاك أذونات الاستخدام وأعتمد هذه النسخة')}</label>
+        <Button disabled={!canPublish} onClick={release}>{t('Publish locally','نشر محلي')}</Button>
+        {versions.toSorted((a,b)=>a.date.localeCompare(b.date)).map((v,i)=><details key={v.id}>
+          <summary className="cursor-pointer">v{i+1} · {new Date(v.date).toLocaleString()} · {v.draft.visibility}</summary>
+          <h4>{v.project.title}</h4><p className="whitespace-pre-wrap">{v.draft.brief}</p>
+          <Player blob={v.original}/>
+          {v.draft.segments.map(s=><p key={s.id}>{s.start}–{s.end} · {s.text}</p>)}
+        </details>)}
+      </div>
+    </details>
+    <MediaAssetFormDialog open={upload} onClose={()=>dialog(false)} onSave={async input=>{
+      const m=await studioMediaRepository.create(w,input)
+      await reload();patch({media:m.id,rights:m.sourceRights,review:''})
+    }}/>
+  </>
+}

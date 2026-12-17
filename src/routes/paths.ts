@@ -4,7 +4,17 @@
  */
 export const DEFAULT_WORKSPACE_ID = 'WS-001'
 
-export type StudioSection = 'overview' | 'content' | 'analytics' | 'opportunities' | 'archive' | 'settings'
+export type StudioSection =
+  | 'overview'
+  | 'content'
+  | 'production'
+  | 'connect'
+  | 'research'
+  | 'branches'
+  | 'analytics'
+  | 'opportunities'
+  | 'archive'
+  | 'settings'
 
 export const paths = {
   root: '/',

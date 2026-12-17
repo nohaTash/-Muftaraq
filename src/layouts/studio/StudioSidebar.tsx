@@ -1,9 +1,10 @@
-import { Link, NavLink } from 'react-router'
+import { Link } from 'react-router'
 import { ArrowLeft, ArrowRight, PanelLeftClose, PanelRightClose } from 'lucide-react'
 import { Logo } from '@/components/brand/Logo'
 import { IconButton } from '@/components/ui/IconButton'
 import { useT } from '@/hooks/useT'
-import { studioNav } from '@/routes/navigation'
+import { destinations } from './studioDestinations'
+import { useStudioLocation } from './useStudioLocation'
 import { paths } from '@/routes/paths'
 import { usePreferences } from '@/stores/preferencesStore'
 import { cn } from '@/utils/cn'
@@ -23,6 +24,7 @@ type StudioSidebarProps = {
 
 export function StudioSidebar({ workspaceId, compact, onToggleCompact, onNavigate }: StudioSidebarProps) {
   const t = useT()
+  const { destination } = useStudioLocation()
   const rtl = usePreferences((s) => s.locale) === 'ar'
   // "Back" points toward the reading start: right in Arabic, left in English.
   const BackIcon = rtl ? ArrowRight : ArrowLeft
@@ -41,38 +43,30 @@ export function StudioSidebar({ workspaceId, compact, onToggleCompact, onNavigat
       </div>
 
       <nav aria-label={t('nav.studio.label')} className="flex-1 overflow-y-auto px-3">
-        <ul className="flex flex-col gap-0.5">
-          {studioNav.map(({ section, labelKey, icon: Icon }) => (
-            <li key={section}>
-              <NavLink
-                to={paths.studio.section(workspaceId, section)}
-                onClick={onNavigate}
-                aria-label={compact ? t(labelKey) : undefined}
-                title={compact ? t(labelKey) : undefined}
-                className={({ isActive }) =>
-                  cn(
-                    'pressable relative flex min-h-10 items-center gap-3 rounded-sm px-3 text-body',
+        <ul className="flex min-h-full flex-col gap-1 pb-3">
+          {destinations.map(({ section, label, icon: Icon }) => {
+            const active = section === destination.section
+            return (
+              <li key={section} className={section === 'settings' ? 'mt-auto pt-4' : undefined}>
+                <Link
+                  to={paths.studio.section(workspaceId, section)}
+                  onClick={onNavigate}
+                  aria-current={active ? 'location' : undefined}
+                  aria-label={compact ? t(label) : undefined}
+                  title={compact ? t(label) : undefined}
+                  className={cn(
+                    'pressable relative flex min-h-11 items-center gap-3 rounded-sm px-3 text-body',
                     compact && 'justify-center px-0',
-                    isActive ? 'bg-elevated font-medium text-ink' : 'text-ink-muted hover:bg-elevated hover:text-ink',
-                  )
-                }
-              >
-                {({ isActive }) => (
-                  <>
-                    <span
-                      aria-hidden="true"
-                      className={cn(
-                        'brand-path absolute start-0 top-2 bottom-2 w-[3px] rounded-full transition-opacity duration-200',
-                        isActive ? 'opacity-100' : 'opacity-0',
-                      )}
-                    />
-                    <Icon className="size-5 shrink-0" strokeWidth={isActive ? 2 : 1.75} aria-hidden="true" />
-                    {compact ? null : <span className="truncate">{t(labelKey)}</span>}
-                  </>
-                )}
-              </NavLink>
-            </li>
-          ))}
+                    active ? 'bg-elevated font-semibold text-ink' : 'text-ink-muted hover:bg-elevated hover:text-ink',
+                  )}
+                >
+                  {active && <span aria-hidden="true" className="brand-path absolute start-0 inset-y-2 w-[3px] rounded-full" />}
+                  <Icon className="size-5 shrink-0" strokeWidth={active ? 2 : 1.75} aria-hidden="true" />
+                  {!compact && <span className="truncate">{t(label)}</span>}
+                </Link>
+              </li>
+            )
+          })}
         </ul>
       </nav>
 

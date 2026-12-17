@@ -10,7 +10,7 @@ function renderAt(url: string) {
   return router
 }
 
-const heading = (name: string) => screen.findByRole('heading', { level: 1, name })
+const heading = (name: string | RegExp) => screen.findByRole('heading', { level: 1, name })
 
 describe('routing', () => {
   beforeEach(() => {
@@ -22,7 +22,7 @@ describe('routing', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/auth/welcome'))
   })
 
-  it.each([
+  it.each<[string, string | RegExp]>([
     ['/app/home', 'الرئيسية'],
     ['/app/explore', 'استكشاف'],
     ['/app/ai', 'مُفترق AI'],
@@ -34,11 +34,15 @@ describe('routing', () => {
     ['/app/player', 'لا يوجد ما يُشغَّل الآن'],
     ['/app/summary/S-1', 'الملخص المعرفي'],
     ['/studio/WS-001/overview', 'نظرة عامة'],
-    ['/studio/WS-001/content', 'إدارة المحتوى'],
+    ['/studio/WS-001/content', 'مكتبة الحلقات'],
+    ['/studio/WS-001/production', 'إعداد الحلقة والبحث'],
+    ['/studio/WS-001/connect', /^دليل الضيوف/],
+    ['/studio/WS-001/research', 'إعداد الحلقة والبحث'],
+    ['/studio/WS-001/branches', 'إعداد الحلقة والبحث'],
     ['/studio/WS-002/analytics', 'تحليلات الجمهور'],
     ['/studio/WS-002/opportunities', 'فرص المحتوى'],
-    ['/studio/WS-001/archive', 'الأرشيف الإعلامي'],
-    ['/studio/WS-001/settings', 'الإعدادات والحوكمة'],
+    ['/studio/WS-001/archive', 'رؤى الأرشيف'],
+    ['/studio/WS-001/settings', 'الإعدادات والصلاحيات'],
   ])('%s renders its screen', async (url, title) => {
     renderAt(url)
     expect(await heading(title)).toBeInTheDocument()

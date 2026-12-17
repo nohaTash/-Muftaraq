@@ -1,12 +1,13 @@
 /// <reference types="vitest/config" />
 import { fileURLToPath, URL } from 'node:url'
 import { defineConfig } from 'vite'
+import { research } from './server/research.ts'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
 // Vite = the dev server + bundler. Plugins add React (JSX) and Tailwind support.
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [research(), react(), tailwindcss()],
   resolve: {
     // Lets us write `@/components/...` instead of long `../../..` paths.
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
