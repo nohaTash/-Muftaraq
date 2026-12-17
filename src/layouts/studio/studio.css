@@ -80,3 +80,9 @@
   height: 100%;
   width: 38%;
 }
+/* Studio home hero: the brand wash with a soft glow behind the logo and the fork. */
+[data-surface='studio'] .studio-hero {
+  background-image:
+    radial-gradient(ellipse 45% 55% at 50% 18%, color-mix(in srgb, var(--violet) 14%, transparent), transparent 70%),
+    var(--wash);
+}
