@@ -4,7 +4,8 @@
  * (spec ch.18: "Repository layer isolates persistence").
  */
 export const DB_NAME = 'muftaraq'
-export const DB_VERSION = 7
+// v8 combines the listener and Studio schemas without replacing existing stores.
+export const DB_VERSION = 8
 
 export type StoreName =
   | 'sessions' | 'intervals' | 'progress' | 'balance' | 'branchCheckpoints' | 'deferred'
@@ -16,6 +17,7 @@ export type StoreName =
   | 'transitions'
   | 'learningEvents'
   | 'libraryLabels'
+  | 'studioProjects' | 'studioMedia' | 'studioMediaFiles'
 
 let dbPromise: Promise<IDBDatabase> | null = null
 
@@ -54,6 +56,17 @@ export function openDatabase(): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains('libraryLabels')) {
         const labels = db.createObjectStore('libraryLabels', { keyPath: 'id' })
         labels.createIndex('byKindName', ['kind', 'normalizedName'], { unique: true })
+      }
+      if (!db.objectStoreNames.contains('studioProjects')) {
+        const projects = db.createObjectStore('studioProjects', { keyPath: 'id' })
+        projects.createIndex('byWorkspace', 'workspaceId')
+      }
+      if (!db.objectStoreNames.contains('studioMedia')) {
+        const media = db.createObjectStore('studioMedia', { keyPath: 'id' })
+        media.createIndex('byWorkspace', 'workspaceId')
+      }
+      if (!db.objectStoreNames.contains('studioMediaFiles')) {
+        db.createObjectStore('studioMediaFiles', { keyPath: 'id' })
       }
     }
     request.onsuccess = () => {

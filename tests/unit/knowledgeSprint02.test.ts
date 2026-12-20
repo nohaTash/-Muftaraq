@@ -55,7 +55,7 @@ it('upgrades v6 in place and retains saved identities, discovery and deferred re
   const db = await promisify(legacy)
   await expect(openDatabase()).rejects.toThrow('another tab')
   db.close()
-  expect((await openDatabase()).version).toBe(7)
+  expect((await openDatabase()).version).toBe(8)
   expect(await knowledgeRepository.listSaved()).toEqual([note])
   expect(await knowledgeRepository.listDiscoveries()).toEqual([discovery])
   expect(await withStore('deferred', 'readonly', (store) => promisify(store.get(deferred.id)))).toEqual(deferred)

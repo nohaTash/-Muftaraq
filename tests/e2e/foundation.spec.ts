@@ -29,10 +29,24 @@ test.describe('Phase 01 foundation', () => {
   test('Studio navigation reaches every section', async ({ page, isMobile }, info) => {
     await page.goto('/studio/WS-001/overview')
     const mobile = info.project.name.startsWith('mobile') || isMobile
-    for (const name of ['إدارة المحتوى', 'تحليلات الجمهور', 'فرص المحتوى', 'الأرشيف الإعلامي', 'الإعدادات والحوكمة']) {
+    for (const [name, title] of [
+      ['مركز الرؤى', 'أداء حلقاتك'],
+      ['الأرشيف', 'الأرشيف'],
+      ['مُفترق Connect', 'دليل الضيوف'],
+      ['مساحة المحتوى', 'مكتبة الحلقات'],
+      ['الإعدادات', 'الإعدادات'],
+    ]) {
       if (mobile) await page.getByRole('button', { name: 'فتح القائمة' }).click()
-      await page.getByRole('link', { name }).first().click()
-      await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
+      await page.getByRole('link', { name, exact: true }).first().click()
+      await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible()
+      // Episode preparation opens only from an episode in the library, so its tab is not a link.
+      if (name === 'مساحة المحتوى') await expect(page.getByRole('link', { name: 'إعداد الحلقة والبحث', exact: true })).toHaveCount(0)
+      const tabs = name === 'مركز الرؤى' ? ['أفكار حلقاتك القادمة']
+        : name === 'مُفترق Connect' ? ['الدعوات'] : []
+      for (const tab of tabs) {
+        await page.getByRole('link', { name: tab, exact: true }).click()
+        await expect(page.getByRole('heading', { level: 1, name: tab })).toBeVisible()
+      }
     }
   })
 })

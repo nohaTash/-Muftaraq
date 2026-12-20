@@ -10,7 +10,7 @@ function renderAt(url: string) {
   return router
 }
 
-const heading = (name: string) => screen.findByRole('heading', { level: 1, name }, { timeout: 4000 })
+const heading = (name: string | RegExp) => screen.findByRole('heading', { level: 1, name }, { timeout: 4000 })
 
 describe('routing', () => {
   beforeEach(() => {
@@ -22,7 +22,7 @@ describe('routing', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/auth/welcome'))
   })
 
-  it.each([
+  it.each<[string, string | RegExp]>([
     ['/app/home', 'الرئيسية'],
     ['/app/explore', 'استكشاف'],
     ['/app/ai', 'مُفترق AI'],
@@ -35,11 +35,15 @@ describe('routing', () => {
     // An unknown session now gets the real summary's honest not-found state (was a scaffold).
     ['/app/summary/S-1', 'لا توجد رحلة بهذا المعرّف على هذا الجهاز'],
     ['/studio/WS-001/overview', 'نظرة عامة'],
-    ['/studio/WS-001/content', 'إدارة المحتوى'],
-    ['/studio/WS-002/analytics', 'تحليلات الجمهور'],
-    ['/studio/WS-002/opportunities', 'فرص المحتوى'],
-    ['/studio/WS-001/archive', 'الأرشيف الإعلامي'],
-    ['/studio/WS-001/settings', 'الإعدادات والحوكمة'],
+    ['/studio/WS-001/content', 'مكتبة الحلقات'],
+    ['/studio/WS-001/production', 'إعداد الحلقة والبحث'],
+    ['/studio/WS-001/connect', /^دليل الضيوف/],
+    ['/studio/WS-001/research', 'إعداد الحلقة والبحث'],
+    ['/studio/WS-001/branches', 'إعداد الحلقة والبحث'],
+    ['/studio/WS-002/analytics', 'أداء حلقاتك'],
+    ['/studio/WS-002/opportunities', 'أفكار حلقاتك القادمة'],
+    ['/studio/WS-001/archive', 'الأرشيف'],
+    ['/studio/WS-001/settings', 'الإعدادات'],
   ])('%s renders its screen', async (url, title) => {
     renderAt(url)
     expect(await heading(title)).toBeInTheDocument()
@@ -86,7 +90,7 @@ describe('routing', () => {
   it('workspace switcher keeps the current section', async () => {
     const user = userEvent.setup()
     const router = renderAt('/studio/WS-001/analytics')
-    await heading('تحليلات الجمهور')
+    await heading('أداء حلقاتك')
     // Desktop sidebar switcher (drawer is closed so only one exists).
     await user.click(screen.getByRole('button', { expanded: false, name: /آفاق المعرفة/ }))
     await user.click(await screen.findByRole('link', { name: /مدار ميديا/ }))

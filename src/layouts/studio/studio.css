@@ -1,0 +1,94 @@
+[data-surface='studio'] {
+  --mf-ink: #191e39;
+  --mf-ink-muted: #505872;
+  --violet: var(--mf-brand-violet);
+  --periwinkle: color-mix(in srgb, var(--mf-brand-blue) 68%, var(--violet));
+  --turquoise: color-mix(in srgb, var(--mf-brand-blue) 22%, #26d8bc);
+  --peach: color-mix(in srgb, var(--mf-brand-rose) 42%, #ffac77);
+  --wash: linear-gradient(115deg,
+    color-mix(in srgb, var(--violet) 14%, var(--mf-surface)),
+    color-mix(in srgb, var(--turquoise) 13%, var(--mf-surface)) 60%,
+    color-mix(in srgb, var(--peach) 16%, var(--mf-surface)));
+  color: var(--mf-ink);
+  background-image: radial-gradient(ellipse 85% 32rem at 72% 0%, color-mix(in srgb, var(--periwinkle) 8%, transparent), transparent);
+}
+
+[data-theme='dark'] [data-surface='studio'] {
+  --mf-ink: #f3f3ff;
+  --mf-ink-muted: #c0c6dc;
+}
+
+[data-surface='studio'] :is(aside, [aria-modal='true']):has(nav) {
+  background-image: linear-gradient(165deg, color-mix(in srgb, var(--violet) 7%, transparent), transparent 40%, color-mix(in srgb, var(--turquoise) 5%, transparent));
+}
+
+[data-surface='studio'] nav a[aria-current='location'],
+[data-surface='studio'] main > nav a[aria-current='page'],
+[data-surface='studio'] .studio-context,
+[data-surface='studio'] main section.border-dashed,
+[data-surface='studio'] .studio-actions {
+  background-image: var(--wash);
+}
+
+[data-surface='studio'] main > nav a {
+  padding-inline: .65rem;
+}
+
+[data-surface='studio'] :is(.studio-kpi, .studio-bars button, [aria-labelledby^='stage-'], .studio-actions > .grid > *) {
+  --tint: var(--violet);
+  &:nth-child(4n + 2) { --tint: var(--turquoise); }
+  &:nth-child(4n + 3) { --tint: var(--periwinkle); }
+  &:nth-child(4n) { --tint: var(--peach); }
+}
+
+[data-surface='studio'] .studio-kpi {
+  background: linear-gradient(135deg,
+    color-mix(in srgb, var(--tint) 23%, var(--mf-surface)),
+    color-mix(in srgb, var(--tint) 7%, var(--mf-surface)));
+  border-color: color-mix(in srgb, var(--tint) 26%, var(--mf-line));
+}
+
+[data-surface='studio'] :is(.studio-kpi, .studio-actions > .grid > *) > span:first-child,
+[data-surface='studio'] [aria-labelledby^='stage-'] {
+  background-color: color-mix(in srgb, var(--tint) 15%, var(--mf-surface));
+  color: var(--mf-ink);
+}
+
+[data-surface='studio'] .studio-bars {
+  & button[data-priority='high'] { --tint: var(--peach); }
+  & button[data-priority='normal'] { --tint: var(--periwinkle); }
+  & button[data-priority='low'] { --tint: var(--turquoise); }
+  & button[aria-pressed='true'] {
+    background-color: color-mix(in srgb, var(--tint) 14%, var(--mf-surface));
+    box-shadow: inset 0 0 0 1px var(--mf-line-strong);
+  }
+  & .studio-fill {
+    background: linear-gradient(100deg, var(--tint), color-mix(in srgb, var(--tint) 60%, var(--mf-surface)));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tint) 50%, var(--mf-ink));
+  }
+}
+
+[data-surface='studio'] .studio-context {
+  position: relative;
+  overflow: hidden;
+}
+
+[data-surface='studio'] .studio-network {
+  position: absolute;
+  inset-inline-end: 0;
+  top: 0;
+  height: 100%;
+  width: 38%;
+}
+/* Studio home hero: the brand wash with a soft glow behind the logo and the fork. */
+[data-surface='studio'] .studio-hero {
+  background-image:
+    radial-gradient(ellipse 45% 55% at 50% 18%, color-mix(in srgb, var(--violet) 14%, transparent), transparent 70%),
+    var(--wash);
+}
+
+/* Current stop in a section's tab path. */
+[data-surface='studio'] .studio-step-current {
+  background-image: var(--wash);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--violet) 35%, var(--mf-line));
+}

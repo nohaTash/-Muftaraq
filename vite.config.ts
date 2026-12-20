@@ -2,6 +2,7 @@
 import { fileURLToPath, URL } from 'node:url'
 import { readFileSync } from 'node:fs'
 import { defineConfig } from 'vite'
+import { research } from './server/research.ts'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import ingested from './src/data/knowledge/catalog.json' with { type: 'json' }
@@ -22,6 +23,8 @@ export default defineConfig(({ command, mode, isPreview }) => {
   const editorialReview = command === 'serve' && isPreview !== true && mode === 'real-audio-review'
   const localMediaReview = command === 'serve' && isPreview !== true && mode === 'local-media-review'
   const localR2Review = command === 'serve' && isPreview !== true && mode === localR2Mode
+  const studioLiveResearch = command === 'serve' && isPreview !== true && mode === 'development' &&
+    process.env.MUFTARAQ_STUDIO_LIVE_RESEARCH === '1'
   const teamReview = command === 'build' && mode === 'team-review'
   const localPlayerReview = command === 'build' && mode === 'local-player-review'
   const projected = teamReview || localPlayerReview
@@ -29,7 +32,27 @@ export default defineConfig(({ command, mode, isPreview }) => {
   return {
     publicDir: command === 'build' ? false : 'public',
     ...(projected ? { build: { outDir: teamReview ? 'dist-team-review' : '.wrangler/player-review-dist' } } : {}),
-    plugins: [react(), tailwindcss(), localR2Plugin(localR2Review), {
+    plugins: [react(), tailwindcss(), ...(studioLiveResearch ? [research()] : []), localR2Plugin(localR2Review), {
+      name: 'restrict-private-dev-files',
+      configureServer(server) {
+        server.middlewares.use((request, response, next) => {
+          let path: string
+          try {
+            path = decodeURIComponent(new URL(request.url ?? '/', 'http://127.0.0.1').pathname)
+          } catch {
+            response.writeHead(400).end()
+            return
+          }
+          const privatePath = /(?:^|\/)(?:\.env(?:\.|\/|$)|\.dev\.vars(?:\.|\/|$)|\.muftaraq-private(?:\/|$))/i.test(path)
+          const reviewAsset = /(?:^|\/)public\/video(?:\/|$)|^\/video(?:\/|$)|\.local\.json$/i.test(path)
+          if (privatePath || (reviewAsset && !localMediaReview)) {
+            response.writeHead(404, { 'Cache-Control': 'no-store' }).end()
+            return
+          }
+          next()
+        })
+      },
+    }, {
       name: 'approved-public-assets', apply: 'build',
       generateBundle() {
         for (const fileName of new Set(publicFiles.filter(file => !projected || !hostedAudio.has(file)))) {
@@ -54,8 +77,10 @@ export default defineConfig(({ command, mode, isPreview }) => {
     ...(editorialReview ? { cacheDir: 'node_modules/.vite-real-audio-review' } : {}),
     server: { port: localR2Review ? localR2Port : editorialReview ? 5174 : localMediaReview ? 5175 : 5173, host: '127.0.0.1', strictPort: true,
       ...(localR2Review ? { cors: false } : {}),
-      fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/.muftaraq-private/**',
-        ...(localR2Review ? ['**/local-r2/**', '**/*.local.json', '**/public/video/**'] : [])] },
+      fs: { deny: ['.env', '.env.*', '.dev.vars', '.dev.vars.*', '*.{crt,pem,key,p12,pfx,cer,der}',
+        '.npmrc', '.yarnrc.yml', '**/.git/**', '**/.muftaraq-private/**',
+        ...(!localMediaReview ? ['**/*.local.json', '**/public/video/**'] : []),
+        ...(localR2Review ? ['**/local-r2/**'] : [])] },
       hmr: process.env.MUFTARAQ_E2E ? false : undefined },
     test: {
       environment: 'jsdom',
