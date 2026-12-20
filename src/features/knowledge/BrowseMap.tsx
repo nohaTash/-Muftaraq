@@ -9,7 +9,7 @@ import { paths } from '@/routes/paths'
 import { catalogRepository } from '@/services/repositories/catalogRepository'
 import { canPlayContent, type Content, type DeepDive } from '@/types/media'
 import { cn } from '@/utils/cn'
-import { useListenAt } from './components'
+import { SourcePlayback } from './components'
 
 interface Route { from: Content; to: Content; dive: DeepDive }
 
@@ -19,7 +19,7 @@ function buildMap() {
   const byId = new Map(episodes.map((content) => [content.id, content]))
   const routes: Route[] = episodes.flatMap((from) => (from.deepDives ?? []).flatMap((dive) => {
     const to = byId.get(dive.targetContentId)
-    return to ? [{ from, to, dive }] : []
+    return to && (!dive.targetVersionId || to.versionId === dive.targetVersionId) ? [{ from, to, dive }] : []
   }))
   const lanes = new Map<string, Content[]>()
   for (const content of episodes) {
@@ -145,7 +145,6 @@ function Lane({ id, contents, routes, focus, onGo }: { id: string; contents: rea
 function EpisodeNode({ content, focused, out, into, onGo }: { content: Content; focused: boolean; out: Route[]; into: Route[]; onGo: (id: string) => void }) {
   const t = useT()
   const pick = useLocalized()
-  const listenAt = useListenAt()
   const program = catalogRepository.getProgram(content.programId)
   const sections = content.segments
 
@@ -185,14 +184,14 @@ function EpisodeNode({ content, focused, out, into, onGo }: { content: Content; 
               const fork = out.find(({ dive }) => dive.startMs + 1000 >= section.startMs && dive.startMs + 1000 < section.endMs)
               return (
                 <li key={section.id}>
-                  <button type="button" onClick={() => void listenAt(content.id, section.startMs)}
-                    aria-label={`${t('map.listenFrom')} ${formatClock(section.startMs)}: ${pick(section.title)}`}
+                  <SourcePlayback source={{ contentId: content.id, versionId: content.versionId, mediaId: content.audio?.id, atMs: section.startMs }}
+                    label={`${t('map.listenFrom')} ${formatClock(section.startMs)}: ${pick(section.title)}`}
                     className="pressable flex w-full min-w-0 items-start gap-2 rounded-sm px-1.5 py-1.5 text-start hover:bg-elevated">
                     <Play className="mt-0.5 size-3.5 shrink-0 text-accent-ink" aria-hidden="true" />
                     <span className="min-w-0 flex-1 text-small text-ink">{pick(section.title)}</span>
                     {fork ? <GitFork className="mt-0.5 size-3.5 shrink-0 text-brand-rose" aria-label={t('map.hasFork')} /> : null}
                     <bdi dir="ltr" className="shrink-0 text-caption text-ink-muted tabular-nums">{formatClock(section.startMs)}</bdi>
-                  </button>
+                  </SourcePlayback>
                 </li>
               )
             })}

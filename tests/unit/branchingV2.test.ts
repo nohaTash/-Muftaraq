@@ -1,7 +1,7 @@
 import { IDBFactory } from 'fake-indexeddb'
-import { getBranchGraph, validateGraph } from '@/features/branching/branchingEngine'
+import { afterClip, crossedForks, emptyBranchSession, encounterFork, getBranchGraph, resolveFork, validateGraph } from '@/features/branching/branchingEngine'
 import { heardCoverage } from '@/features/knowledge/engine'
-import { DB_NAME, openDatabase, promisify, resetDatabaseConnection, withStore } from '@/services/db/database'
+import { DB_NAME, DB_VERSION, openDatabase, promisify, resetDatabaseConnection, withStore } from '@/services/db/database'
 import { deferredRepository, importLegacyDeferrals } from '@/services/repositories/branchingRepository'
 import { catalogRepository } from '@/services/repositories/catalogRepository'
 import { listeningRepository } from '@/services/repositories/listeningRepository'
@@ -36,9 +36,45 @@ describe('source identity and evidence', () => {
     expect(validateGraph(content, copy, () => ({ ...target, versionId: 'target-v2' }))).toContain('clip-media')
     expect(validateGraph(content, copy, () => ({ ...target, audio: { ...target.audio!, available: false } }))).toContain('clip-media')
   })
+
+  it('preserves both delivered Axis 14 coordinates and associates the later chapter with the shared decision', () => {
+    const { content, graph } = branchingFixture()
+    const asset = graph.forks[0].options[0].path.clips[0].media
+    const [alhanouf, shay] = [4417387, 1339791].map((durationMs, i): Content => ({
+      ...content, id: `TEST-DEST-${i}`, versionId: `test-edition-${i}`, branchGraph: undefined,
+      audio: { ...asset, id: `TEST-ASSET-${i}`, durationMs },
+    }))
+    const origin = { ...content, id: 'TEST-ORIGIN', versionId: 'test-origin-edition', branchGraph: undefined,
+      audio: { ...asset, durationMs: 8817337 },
+      segments: [[3911000, 4355210], [4355210, 4677330]].map(([startMs, endMs], i) => ({
+        id: `chapter-${i + 13}`, contentId: 'TEST-ORIGIN', title: content.title, index: i + 12, startMs, endMs,
+      })), deepDives: [alhanouf, shay].map((target, i) => ({
+        id: ['DD-FNJAN-TOXIC', 'DD-FNJAN-SAY-NO'][i], startMs: 4355000, endMs: 4931000,
+        topic: content.title, reason: content.description, contextSegmentId: 'chapter-14',
+        targetContentId: target.id, targetVersionId: target.versionId, targetStartMs: [1222400, 708000][i],
+      })),
+    } satisfies Content
+    const find = (id?: string) => [alhanouf, shay].find((target) => target.id === id)
+    const authored = getBranchGraph(origin, find)!
+    expect(authored.forks).toHaveLength(1)
+    const fork = authored.forks[0]
+    expect(fork).toMatchObject({ id: 'dive:4355000', atMs: 4355000, segmentId: 'chapter-13', contextSegmentId: 'chapter-14',
+      defaultChoice: 'continue', autoDefer: false })
+    expect(fork.options.map(({ id, path }) => [id, path.kind, path.clips[0].startMs, path.clips[0].endMs])).toEqual([
+      ['DD-FNJAN-TOXIC', 'divergent', 1222400, 4417387], ['DD-FNJAN-SAY-NO', 'divergent', 708000, 1339791],
+    ])
+    expect(crossedForks(authored, 4354999, 4355000, new Set())).toEqual([fork])
+    const state = encounterFork({ ...emptyBranchSession(), mode: 'interactive' }, fork, 'session', 10)
+    expect(state.pending?.remainingMs).toBe(10000)
+    const select = resolveFork(state, fork, state.pending!.id, { optionId: 'DD-FNJAN-SAY-NO' }, 'manual')
+    expect(afterClip(authored, select.active)).toEqual({ kind: 'end' })
+    expect(resolveFork(state, fork, state.pending!.id, 'defer', 'manual').decisions[0].choice).toBe('defer')
+    expect(getBranchGraph(origin, (id) => id === shay.id ? { ...shay, versionId: 'stale' } : find(id))).toBeUndefined()
+    expect(getBranchGraph({ ...origin, deepDives: origin.deepDives.slice(0, 1) }, find)).toBeUndefined()
+  })
 })
 
-describe('IndexedDB v6 upgrade', () => {
+describe('IndexedDB upgrades and legacy deferrals', () => {
   beforeEach(() => {
     resetDatabaseConnection()
     globalThis.indexedDB = new IDBFactory()
@@ -61,7 +97,7 @@ describe('IndexedDB v6 upgrade', () => {
     }
     const old = await promisify(request)
     old.close()
-    expect((await openDatabase()).version).toBe(6)
+    expect((await openDatabase()).version).toBe(DB_VERSION)
     expect(await listeningRepository.getIntervals('s')).toHaveLength(1)
     expect(await deferredRepository.get('d')).toMatchObject({ dismissed: true })
     if (version === 5) {

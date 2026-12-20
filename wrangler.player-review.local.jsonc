@@ -1,0 +1,19 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "muftaraq-local-player-review",
+  "main": "tests/worker/player-review-worker.ts",
+  "compatibility_date": "2026-12-16",
+  "workers_dev": false,
+  "preview_urls": false,
+  "send_metrics": false,
+  "dev": { "ip": "127.0.0.1", "port": 8791 },
+  "r2_buckets": [
+    { "binding": "MEDIA_BUCKET", "bucket_name": "muftaraq-player-review-local", "remote": false }
+  ],
+  "assets": {
+    "directory": "./.wrangler/player-review-dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/media", "/media/*", "/audio/cc/wikimedia-egypt-podcast-ep02.mp3", "/audio/ingested/CC-WMEG-01.mp3"]
+  }
+}

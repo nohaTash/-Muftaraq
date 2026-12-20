@@ -1,14 +1,15 @@
-import type { Bilingual, Content, ContentSegment, ContentType, DeepDive, Program } from '@/types/media'
+import type { Bilingual, Content, ContentSegment, ContentType, DeepDive, Program } from '../../types/media'
 import chapters from './chapters.json'
 import topicSegments from './segments.json'
 import ingested from './catalog.json'
+import r2Catalog from 'virtual:muftaraq-r2-catalog'
 
 /**
  * Real episodes added through scripts/knowledge (ingest_episode.py → build_index.py).
  * catalog.json is generated from each episode's human-written meta.json (title, source, licence)
  * plus the measured audio duration — nothing in it is invented by the app.
  */
-interface IngestedMeta {
+export interface IngestedMeta {
   contentId: string
   versionId: string
   type?: ContentType
@@ -37,11 +38,17 @@ interface IngestedMeta {
  */
 const localFiles = import.meta.env.DEV && import.meta.env.MODE === 'local-media-review'
   ? import.meta.glob<unknown>('./*.local.json', { eager: true, import: 'default' }) : {}
-const localCatalog = (localFiles['./catalog.local.json'] as IngestedMeta[] | undefined) ?? []
+const liveReview = import.meta.env.DEV && import.meta.env.MODE === 'local-r2-review'
+const localCatalog = liveReview ? r2Catalog.entries : (localFiles['./catalog.local.json'] as IngestedMeta[] | undefined) ?? []
 type SegmentBounds = Record<string, { id: string; startMs: number; endMs: number }[]>
-const localSegments = (localFiles['./segments.local.json'] as SegmentBounds | undefined) ?? {}
+export interface AuthoredCatalog {
+  entries: IngestedMeta[]
+  sections: SegmentBounds
+  chapters: Record<string, { title: Bilingual }>
+}
+const localSegments = liveReview ? r2Catalog.sections : (localFiles['./segments.local.json'] as SegmentBounds | undefined) ?? {}
 const segmentBounds: SegmentBounds = { ...(topicSegments as SegmentBounds), ...localSegments }
-const localChapters = (localFiles['./chapters.local.json'] as Record<string, { title: Bilingual; hint: string; method: string }> | undefined) ?? {}
+const localChapters = liveReview ? r2Catalog.chapters : (localFiles['./chapters.local.json'] as Record<string, { title: Bilingual }> | undefined) ?? {}
 
 const metas = [...new Map([...ingested as IngestedMeta[], ...localCatalog].map((entry) => [entry.contentId, entry])).values()]
 const PART_MS = 5 * 60_000

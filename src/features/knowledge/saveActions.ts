@@ -2,7 +2,6 @@ import { knowledgeRepository, type SaveResult } from '@/services/repositories/kn
 import type { KnowledgeIndex, SavedItem } from '@/types/knowledge'
 import { normalizeArabic } from './arabic'
 import { contentLines, lineAt, passageAt } from './engine'
-import { useKnowledgeRevision } from './useKnowledge'
 
 export type SaveOutcome = SaveResult | { status: 'no-transcript' }
 
@@ -12,14 +11,15 @@ export type SaveOutcome = SaveResult | { status: 'no-transcript' }
  */
 export async function saveAtMoment(
   index: KnowledgeIndex,
-  target: { contentId: string; versionId: string; originalMs: number; sessionId?: string | null },
+  target: { contentId: string; versionId: string; mediaId?: string; originalMs: number; sessionId?: string | null },
   kind: SavedItem['kind'],
   note = '',
 ): Promise<SaveOutcome> {
-  const passage = passageAt(index, target.contentId, target.originalMs)
-  if (!passage || passage.versionId !== target.versionId) return { status: 'no-transcript' }
+  const passage = passageAt(index, target.contentId, target.originalMs, target.versionId, target.mediaId)
+  if (!passage) return { status: 'no-transcript' }
   // The whole readable line (a complete thought), not a 3-word cue.
-  const cue = lineAt(contentLines(index, target.contentId, target.versionId), target.originalMs)!
+  const cue = lineAt(contentLines(index, target.contentId, target.versionId, target.mediaId), target.originalMs)
+  if (!cue) return { status: 'no-transcript' }
   const now = new Date().toISOString()
   const idea = note.trim()
   const item: SavedItem = {
@@ -27,6 +27,7 @@ export async function saveAtMoment(
     kind,
     contentId: passage.contentId,
     versionId: passage.versionId,
+    mediaId: target.mediaId,
     passageId: passage.id,
     sessionId: target.sessionId ?? null,
     startMs: kind === 'quote' ? cue.startMs : passage.startMs,
@@ -38,7 +39,6 @@ export async function saveAtMoment(
     updatedAt: now,
   }
   const result = await knowledgeRepository.save(item)
-  useKnowledgeRevision.getState().bump()
   return result
 }
 
@@ -49,12 +49,11 @@ export async function saveAtMoment(
  */
 export async function saveNoteAtMoment(
   index: KnowledgeIndex | undefined,
-  target: { contentId: string; versionId: string; originalMs: number; sessionId?: string | null },
+  target: { contentId: string; versionId: string; mediaId?: string; originalMs: number; sessionId?: string | null },
   text: string,
 ): Promise<SaveResult> {
   const note = text.trim()
-  const passage = index ? passageAt(index, target.contentId, target.originalMs) : undefined
-  const anchored = passage && passage.versionId === target.versionId ? passage : undefined
+  const anchored = index ? passageAt(index, target.contentId, target.originalMs, target.versionId, target.mediaId) : undefined
   const now = new Date().toISOString()
   const second = Math.floor(target.originalMs / 1000)
   const result = await knowledgeRepository.save({
@@ -62,16 +61,17 @@ export async function saveNoteAtMoment(
     kind: 'idea',
     contentId: target.contentId,
     versionId: target.versionId,
+    mediaId: target.mediaId,
+    captureMs: target.originalMs,
     passageId: anchored?.id ?? '',
     sessionId: target.sessionId ?? null,
-    startMs: anchored ? anchored.startMs : second * 1000,
-    endMs: anchored ? anchored.endMs : second * 1000,
+    startMs: anchored ? anchored.startMs : target.originalMs,
+    endMs: anchored ? anchored.endMs : target.originalMs,
     quote: null,
     note,
     dedupeKey: `idea:${target.versionId}:${second}:${normalizeArabic(note)}`,
     createdAt: now,
     updatedAt: now,
   })
-  useKnowledgeRevision.getState().bump()
   return result
 }

@@ -1,0 +1,11 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "muftaraq-team-dev",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-16",
+  // Keep endpoint flags off until Access is configured. Attach Static Assets
+  // and the private R2 binding only after the checks in docs/CLOUD_MEDIA_DEV.md.
+  "workers_dev": false,
+  "preview_urls": false,
+  "send_metrics": false
+}

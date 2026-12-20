@@ -38,6 +38,15 @@ export const deferredRepository = {
     const record = await promisify(s.get(id) as IDBRequest<DeferredFork | undefined>)
     if (record) await promisify(s.put({ ...record, dismissed: true }))
   }),
+  restore: (id: string) => withStore('deferred', 'readwrite', async (s) => {
+    const record = await promisify(s.get(id) as IDBRequest<DeferredFork | undefined>)
+    if (!record?.dismissed || !record.options?.length) return false
+    const graph = getBranchGraph(catalogRepository.getContent(record.contentId))
+    const fork = graph?.versionId === record.versionId && graph.forks.find((item) => item.id === record.forkId)
+    if (!fork || !record.options.some((item) => fork.options.some((option) => option.id === item.optionId && option.deferEligible !== false))) return false
+    await promisify(s.put({ ...record, dismissed: false }))
+    return true
+  }),
   record: (id: string, option: ForkOption, clipIndex: number, range: HeardRange, advance: boolean) =>
     withStore('deferred', 'readwrite', async (s) => {
       const record = await promisify(s.get(id) as IDBRequest<DeferredFork | undefined>)

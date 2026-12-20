@@ -3,6 +3,7 @@ import { coverageByMedia, coveredMs, intersectRanges } from '@/features/player/l
 import { catalogRepository } from '@/services/repositories/catalogRepository'
 import type { KnowledgeConcept, KnowledgeCue, KnowledgeIndex, KnowledgePassage, KnowledgeRelation, RelationType, SavedItem } from '@/types/knowledge'
 import { tokens } from './arabic'
+import { matchesSavedPassage } from './source'
 
 /**
  * MUFTARAQ knowledge engine — pure functions over the offline index and the user's own data.
@@ -50,8 +51,9 @@ export function lookup(index: KnowledgeIndex): Lookup {
 
 export const otherEnd = (r: KnowledgeRelation, passageId: string) => (r.a === passageId ? r.b : r.a)
 
-export function passageAt(index: KnowledgeIndex, contentId: string, ms: number) {
-  return lookup(index).byContent.get(contentId)?.find((p) => ms >= p.startMs && ms < p.endMs)
+export function passageAt(index: KnowledgeIndex, contentId: string, ms: number, versionId?: string, mediaId?: string) {
+  return lookup(index).byContent.get(contentId)?.find((p) => (!versionId || p.versionId === versionId) &&
+    (!mediaId || !p.mediaId || p.mediaId === mediaId) && ms >= p.startMs && ms < p.endMs)
 }
 
 export function cueAt(passage: KnowledgePassage, ms: number): KnowledgeCue {
@@ -219,7 +221,7 @@ export function heardCoverage(index: KnowledgeIndex, intervals: readonly Listeni
     const content = catalogRepository.getContent(source.contentId)
     if (content?.versionId === source.versionId && source.mediaId && source.mediaId !== content?.audio?.id) continue
     for (const p of l.byContent.get(source.contentId) ?? []) {
-      if (source.versionId && source.versionId !== p.versionId) continue
+      if ((source.versionId && source.versionId !== p.versionId) || (p.mediaId && source.mediaId !== p.mediaId)) continue
       const overlap = coveredMs(intersectRanges(ranges, p.startMs, p.endMs))
       if (overlap > 0) coverage.set(p.id, Math.max(coverage.get(p.id) ?? 0, overlap / (p.endMs - p.startMs)))
     }
@@ -240,12 +242,12 @@ export interface MemoryLink {
 export function memoryLinks(index: KnowledgeIndex, item: SavedItem, all: readonly SavedItem[]): MemoryLink[] {
   const l = lookup(index)
   const mine = l.passage.get(item.passageId)
-  if (!mine) return []
+  if (!matchesSavedPassage(item, mine)) return []
   const links: MemoryLink[] = []
   for (const other of all) {
     if (other.id === item.id) continue
     const theirs = l.passage.get(other.passageId)
-    if (!theirs) continue
+    if (!matchesSavedPassage(other, theirs)) continue
     if (theirs.id === mine.id) {
       links.push({ item: other, reason: 'same-moment', concepts: [] })
       continue
@@ -286,7 +288,7 @@ export function suggestNext(
   limit = 3,
 ): Suggestion[] {
   const l = lookup(index)
-  const savedPassages = new Set(saved.map((s) => s.passageId))
+  const savedPassages = new Set(saved.filter((s) => matchesSavedPassage(s, l.passage.get(s.passageId))).map((s) => s.passageId))
   const seeds = new Set([...[...coverage].filter(([, c]) => c >= HEARD).map(([id]) => id), ...savedPassages])
   const best = new Map<string, Suggestion>()
   for (const seed of seeds) {
@@ -358,13 +360,14 @@ export function lineAt(lines: readonly TranscriptLine[], ms: number) {
 
 /** Lines of one content, cached per index. */
 const linesCache = new WeakMap<KnowledgeIndex, Map<string, TranscriptLine[]>>()
-export function contentLines(index: KnowledgeIndex, contentId: string, versionId: string) {
+export function contentLines(index: KnowledgeIndex, contentId: string, versionId: string, mediaId?: string) {
   let byContent = linesCache.get(index)
   if (!byContent) linesCache.set(index, (byContent = new Map()))
-  const key = `${contentId}@${versionId}`
+  const key = `${contentId}@${versionId}@${mediaId ?? ''}`
   let lines = byContent.get(key)
   if (!lines) {
-    const cues = (lookup(index).byContent.get(contentId) ?? []).filter((p) => p.versionId === versionId).flatMap((p) => p.cues)
+    const cues = (lookup(index).byContent.get(contentId) ?? [])
+      .filter((p) => p.versionId === versionId && (!mediaId || !p.mediaId || p.mediaId === mediaId)).flatMap((p) => p.cues)
     byContent.set(key, (lines = transcriptLines(cues)))
   }
   return lines

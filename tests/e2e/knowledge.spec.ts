@@ -51,6 +51,7 @@ test.describe('knowledge layer (real CC BY-SA episodes, Arabic)', () => {
 
     await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('link', { name: 'معرفتي' }).first().click()
     await expect(page.getByRole('heading', { level: 1, name: 'معرفتي' })).toBeVisible()
+    await page.getByRole('tab', { name: 'مكتبتي' }).click()
     const card = page.locator('article[data-kind="quote"]').first()
     await expect(card).toContainText(quote)
     await expect(card).toContainText('الحلقة الثانية مع سيف الدين')
@@ -94,6 +95,8 @@ test.describe('knowledge layer (real CC BY-SA episodes, Arabic)', () => {
       await expect(focused).toBeInViewport()
     }
 
+    await page.getByRole('link', { name: 'خريطتي المعرفية' }).click()
+    await page.getByRole('radio', { name: 'الخريطة الشاملة', exact: true }).press('Space')
     const relation = page.locator('article[data-relation]').first()
     await expect(relation.locator('figure')).toHaveCount(2)
     await expect(relation.locator('figure').first()).toContainText(/\d+:\d\d–\d+:\d\d/)
@@ -133,7 +136,7 @@ test.describe('knowledge layer (real CC BY-SA episodes, Arabic)', () => {
     // "Not now" retires this suggestion; another real one may take its place (more episodes are indexed locally).
     const before = await card.innerText()
     await card.getByRole('button', { name: 'ليس الآن' }).click()
-    await expect.poll(async () => (await card.count()) ? card.innerText() : '').not.toBe(before)
+    await expect.poll(async () => (await card.allTextContents()).join('').trim()).not.toBe(before.trim())
   })
 
   test('journey summary shows what was actually heard and what was saved', async ({ page }) => {

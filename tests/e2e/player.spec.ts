@@ -18,11 +18,34 @@ const readStore = (page: Page, store: string) =>
 
 const clock = (page: Page) => page.getByRole('slider', { name: 'موضع التشغيل' })
 const positionSec = async (page: Page) => Number(await clock(page).inputValue()) / 1000
+type MediaAudit = Window & { playbackProbe?: { element: HTMLAudioElement; seek?: { from: number; to: number } } }
+const nativePosition = (page: Page) => page.evaluate(() => {
+  const audio = (window as MediaAudit).playbackProbe?.element
+  return audio && !audio.paused && !audio.seeking && audio.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA ? audio.currentTime : 0
+})
 
 test.describe('Phase 02 — global player (Free Listening)', () => {
   test.use({ viewport: { width: 1280, height: 860 } })
 
   test('play, continuity across navigation, seek is not listening, resume after reload', async ({ page }) => {
+    await page.addInitScript(() => {
+      const currentTime = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'currentTime')!
+      window.Audio = new Proxy(window.Audio, { construct(target, args) {
+        const element = Reflect.construct(target, args) as HTMLAudioElement
+        const probe: NonNullable<MediaAudit['playbackProbe']> = { element }
+        const audit = window as MediaAudit
+        audit.playbackProbe = probe
+        Object.defineProperty(element, 'currentTime', {
+          get: () => currentTime.get!.call(element),
+          set(to: number) {
+            const from = currentTime.get!.call(element)
+            if (to - from > 10) probe.seek = { from, to }
+            currentTime.set!.call(element, to)
+          },
+        })
+        return element
+      } })
+    })
     await page.goto('/app/content/CC-WMEG-02')
     await expect(page.getByRole('heading', { name: 'مرجع المصدر' })).toBeVisible()
     await expect(page.getByRole('link', { name: 'CC BY-SA 4.0' })).toHaveAttribute('href', /creativecommons\.org\/licenses\/by-sa\/4\.0/)
@@ -30,35 +53,37 @@ test.describe('Phase 02 — global player (Free Listening)', () => {
 
     await expect(page).toHaveURL(/\/app\/player$/)
     await expect(page.getByRole('button', { name: 'إيقاف مؤقت' })).toBeVisible()
-    await page.waitForTimeout(2500)
-    expect(await positionSec(page)).toBeGreaterThan(1)
+    await expect.poll(() => nativePosition(page)).toBeGreaterThan(1)
+    await expect.poll(() => positionSec(page)).toBeGreaterThan(1)
 
     // AT-01: navigate away — mini player appears and audio keeps playing
     await page.getByRole('link', { name: 'استكشاف' }).first().click()
     const mini = page.getByRole('link', { name: /افتح المشغّل/ })
     await expect(mini).toBeVisible()
-    await page.waitForTimeout(1500)
+    await expect.poll(() => nativePosition(page)).toBeGreaterThan(3)
     await mini.click()
-    const beforeSkip = await positionSec(page)
-    expect(beforeSkip).toBeGreaterThan(3)
+    await expect.poll(() => positionSec(page)).toBeGreaterThan(3)
 
     // Skip +15 s: the jumped-over range must not be recorded as heard
     await page.getByRole('button', { name: 'تقديم 15 ثانية' }).click()
-    await page.waitForTimeout(1500)
+    const seek = await page.evaluate(() => (window as MediaAudit).playbackProbe?.seek)
+    expect(seek).toBeDefined()
+    expect(seek!.to - seek!.from).toBeCloseTo(15, 1)
+    await expect.poll(() => nativePosition(page)).toBeGreaterThan(seek!.to + 1.25)
     await page.getByRole('button', { name: 'إيقاف مؤقت' }).click()
     await expect(page.getByRole('button', { name: 'تشغيل', exact: true })).toBeVisible()
-    await page.waitForTimeout(500)
-
+    await expect.poll(async () => (await readStore(page, 'intervals')).length).toBeGreaterThanOrEqual(2)
     const intervals = (await readStore(page, 'intervals')) as { startMs: number; endMs: number }[]
-    expect(intervals.length).toBeGreaterThanOrEqual(2)
-    const skippedFrom = (beforeSkip + 1) * 1000
-    const skippedTo = (beforeSkip + 14) * 1000
+    // Allow sub-tick accounting around the measured native seek setter.
+    const skippedFrom = (seek!.from + .1) * 1000
+    const skippedTo = (seek!.to - .1) * 1000
     for (const i of intervals) expect(i.startMs >= skippedTo || i.endMs <= skippedFrom).toBe(true)
 
     // Usage counted wall-clock playing time (~5 s), not the 15 s jump
-    const balance = (await readStore(page, 'balance')) as { usedMs: number }[]
-    expect(balance[0].usedMs).toBeGreaterThan(3000)
-    expect(balance[0].usedMs).toBeLessThan(12000)
+    const readBalance = async () => (await readStore(page, 'balance') as { usedMs: number }[])[0]?.usedMs ?? 0
+    await expect.poll(readBalance).toBeGreaterThan(3000)
+    const balance = await readBalance()
+    expect(balance).toBeLessThan(12000)
 
     // Resume restores position after reload
     const pausedAt = await positionSec(page)

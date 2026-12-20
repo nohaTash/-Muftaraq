@@ -95,7 +95,7 @@ function LoadedPlayer({ content }: { content: Content }) {
           </> : null}
         </div>
 
-        <div className="mt-5"><InteractiveDecision graph={graph} /></div>
+        <div className="mt-5"><InteractiveDecision graph={graph} content={content} /></div>
 
         {/* Video episodes have their own transport right under the picture (VideoTransport). */}
         {video ? null : (

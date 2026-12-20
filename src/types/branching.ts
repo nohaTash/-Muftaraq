@@ -31,6 +31,8 @@ export interface ForkPoint {
   id: string
   atMs: number
   segmentId: string
+  /** An optional editorial chapter association, independent of the playback anchor. */
+  contextSegmentId?: string
   context: Bilingual
   options: readonly ForkOption[]
   defaultChoice: Exclude<ForkChoice, 'defer'>

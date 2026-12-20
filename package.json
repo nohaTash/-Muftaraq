@@ -5,16 +5,30 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:r2": "vite --mode local-r2-review",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -b --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "node scripts/run-browser-tests.mjs"
+    "test:e2e": "node scripts/run-browser-tests.mjs",
+    "test:r2": "node scripts/run-browser-tests.mjs --local-r2-fixture",
+    "worker:types": "wrangler types worker/worker-configuration.d.ts --config wrangler.local.jsonc",
+    "worker:typecheck": "npm run worker:types && tsc -p tsconfig.worker.json",
+    "worker:dev": "wrangler dev --config wrangler.local.jsonc --local",
+    "worker:fixtures": "node scripts/seed-worker-fixtures.mjs",
+    "worker:test": "vitest run --config vitest.worker.config.ts",
+    "worker:test:browser": "npm run worker:fixtures -- .wrangler/media-test && playwright test --config playwright.worker.config.ts",
+    "build:team-review": "tsc -b && vitest run tests/unit/teamReviewCatalog.test.ts && vite build --mode team-review",
+    "build:local-player-review": "vite build --mode local-player-review",
+    "worker:player-review:fixtures": "node scripts/seed-worker-fixtures.mjs --player-review",
+    "worker:player-review:dev": "wrangler dev --config wrangler.player-review.local.jsonc --local --persist-to .wrangler/player-review",
+    "worker:test:player": "npm run build:local-player-review && npm run worker:player-review:fixtures && playwright test --config playwright.player-review.config.ts"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.0",
     "@fontsource/ibm-plex-sans-arabic": "^5.3.0",
+    "jose": "6.3.1",
     "lucide-react": "^1.88.0",
     "motion": "^15.0.1",
     "react": "^19.3.1",
@@ -32,11 +46,13 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "aws4fetch": "1.0.20",
     "fake-indexeddb": "^6.2.9",
     "jsdom": "^31.0.1",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "wrangler": "4.175.0"
   }
 }

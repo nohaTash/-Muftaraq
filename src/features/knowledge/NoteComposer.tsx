@@ -9,6 +9,7 @@ import { useT } from '@/hooks/useT'
 import type { TranslationKey } from '@/locales/types'
 import { paths } from '@/routes/paths'
 import type { Content } from '@/types/media'
+import { audioEngine } from '@/features/player/audioEngine'
 import { saveNoteAtMoment } from './saveActions'
 import { useKnowledgeIndex } from './useKnowledge'
 
@@ -27,7 +28,7 @@ export function NoteComposer({ content, branchMedia = false }: { content: Conten
     try {
       const at = usePlayer.getState()
       const result = await saveNoteAtMoment(indexState.status === 'ready' ? indexState.index : undefined,
-        { contentId: content.id, versionId: content.versionId, originalMs: branchMedia ? at.positionMs : at.originalMs, sessionId: at.sessionId }, text)
+        { contentId: content.id, versionId: content.versionId, mediaId: content.audio?.id, originalMs: audioEngine.activeMediaPositionMs, sessionId: at.sessionId }, text)
       setMessage({ key: result.status === 'saved' ? 'k.saved.idea' : 'k.saved.duplicate', ok: true })
       if (result.status === 'saved') setText('')
     } catch {
@@ -50,7 +51,7 @@ export function NoteComposer({ content, branchMedia = false }: { content: Conten
           <Button size="sm" type="submit" disabled={!text.trim() || busy}>{t('k.note.save')}</Button>
           <p role="status" aria-live="polite" className={message ? `text-small ${message.ok ? 'text-success-ink' : 'text-error-ink'}` : 'sr-only'}>
             {message ? t(message.key) : ''}
-            {message?.ok ? <> · <Link to={paths.app.knowledge} className="underline">{t('k.openKnowledge')}</Link></> : null}
+            {message?.ok ? <> · <Link to={paths.app.knowledgeTab('library')} className="underline">{t('k.openKnowledge')}</Link></> : null}
           </p>
         </div>
       </form>

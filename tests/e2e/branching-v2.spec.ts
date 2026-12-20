@@ -211,6 +211,7 @@ test('deferred video keeps partial progress after refresh and original checkpoin
   await decision(page).getByRole('button', { name: 'Defer and continue' }).click()
   await source(page, a.audio!.url)
   await page.getByRole('link', { name: 'My Knowledge', exact: true }).filter({ visible: true }).click()
+  await page.getByRole('tab', { name: 'Deferred Exploration', exact: true }).click()
   const section = page.getByRole('region', { name: 'Deferred exploration' })
   const reopen = section.getByRole('button', { name: 'Video then audio and return' })
   await reopen.click()
@@ -220,6 +221,7 @@ test('deferred video keeps partial progress after refresh and original checkpoin
   const first = (await player(page)).sessionId!
   expect(first).not.toBe(originalSession)
   await page.getByRole('link', { name: 'My Knowledge', exact: true }).filter({ visible: true }).click()
+  await page.getByRole('tab', { name: 'Deferred Exploration', exact: true }).click()
   await expect(section.getByRole('progressbar')).toBeVisible()
   await page.reload()
   await expect(section.getByRole('progressbar')).toBeVisible()

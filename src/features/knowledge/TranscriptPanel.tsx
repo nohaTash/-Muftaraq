@@ -11,6 +11,7 @@ import { cn } from '@/utils/cn'
 import { normalizeArabic } from './arabic'
 import { WithKnowledgeIndex } from './components'
 import { contentLines, lineAt } from './engine'
+import { resolveKnowledgeSource, transcriptReviewLabel } from './source'
 
 /**
  * Interactive transcript under the video / cover: every spoken sentence with its time,
@@ -27,11 +28,14 @@ function Transcript({ index, content, branchMedia }: { index: KnowledgeIndex; co
   const listRef = useRef<HTMLOListElement>(null)
   const [query, setQuery] = useState('')
   const [follow, setFollow] = useState(true)
+  const [jumpError, setJumpError] = useState<'pending' | 'unavailable'>()
   const originalMs = usePlayer((s) => branchMedia ? s.positionMs : s.originalMs)
   const loaded = usePlayer((s) => branchMedia ? Boolean(s.branch.active) : s.contentId === content.id)
 
-  const cues = useMemo(() => contentLines(index, content.id, content.versionId), [index, content.id, content.versionId])
-  const partialMs = index.episodes.find((e) => e.contentId === content.id)?.transcribedThroughMs
+  const mediaId = content.audio?.id
+  const cues = useMemo(() => contentLines(index, content.id, content.versionId, mediaId), [index, content.id, content.versionId, mediaId])
+  const episode = index.episodes.find((e) => e.contentId === content.id && e.versionId === content.versionId)
+  const partialMs = episode?.transcribedThroughMs
   const q = normalizeArabic(query)
   const visible = q ? cues.filter((c) => normalizeArabic(c.text).includes(q)) : cues
   const currentId = loaded ? lineAt(cues, originalMs)?.id : undefined
@@ -45,8 +49,8 @@ function Transcript({ index, content, branchMedia }: { index: KnowledgeIndex; co
   }, [currentId, follow, q])
 
   const jump = (ms: number) => {
-    if (loaded) audioEngine.seek(ms)
-    else void audioEngine.start(content, { startAtMs: ms })
+    const source = resolveKnowledgeSource({ contentId: content.id, versionId: content.versionId, mediaId, atMs: ms })
+    setJumpError(source ? audioEngine.seekKnowledgeSource(source, ms) : 'unavailable')
   }
 
   if (!cues.length) {
@@ -59,7 +63,7 @@ function Transcript({ index, content, branchMedia }: { index: KnowledgeIndex; co
 
   return (
     <CollapsiblePanel storageKey="transcript" icon={<ScrollText aria-hidden="true" />} title={t('k.tr.title')}
-      aside={<span className="text-caption text-ink-muted">{t('k.auto')}</span>}>
+      aside={<span className="text-caption text-ink-muted">{t(transcriptReviewLabel(episode?.transcriptStatus))}</span>}>
       <div id="transcript-title" className="flex flex-wrap items-center gap-3 border-b border-line p-3 sm:p-4">
         {partialMs ? (
           <span role="status" className="w-full text-small text-warning-ink">
@@ -77,6 +81,7 @@ function Transcript({ index, content, branchMedia }: { index: KnowledgeIndex; co
             className="min-h-11 w-full rounded-md border border-line-strong bg-canvas ps-9 pe-3 text-body text-ink" />
         </div>
       </div>
+      {jumpError ? <p role="status" className="px-3 py-2 text-small text-error-ink">{t(`k.source.${jumpError}`)}</p> : null}
       {visible.length ? (
         <ol ref={listRef} className="relative max-h-[22rem] overflow-y-auto overscroll-contain p-2 sm:p-3" aria-label={t('k.tr.title')}>
           {visible.map((cue) => {

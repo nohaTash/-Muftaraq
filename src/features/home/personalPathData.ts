@@ -37,8 +37,12 @@ export function buildJourneys(
       const sections = isPrimary && coverage ? content.segments.filter((segment) =>
         coveredMs(intersectRanges(coverage.ranges, segment.startMs, segment.endMs)) >=
         Math.min(60_000, (segment.endMs - segment.startMs) / 2)) : []
-      const savedHere = saved.filter((item) => item.sessionId === session.id && item.contentId === content.id &&
-        item.versionId === content.versionId && coverage?.ranges.some((range) => range.startMs <= item.startMs && range.endMs > item.startMs))
+      const savedHere = saved.filter((item) => {
+        const atMs = item.captureMs ?? item.startMs
+        return item.sessionId === session.id && item.contentId === content.id && item.versionId === content.versionId &&
+          (item.mediaId ? item.mediaId === event.mediaId : isPrimary) &&
+          coverage?.ranges.some((range) => range.startMs <= atMs && range.endMs > atMs)
+      })
       return [{ content, event, heardMs: coverage?.uniqueMs ?? 0, wallMs: coverage?.wallMs ?? 0, sections, saved: savedHere.length, isPrimary }]
     })
     return stops.length ? [{ session, stops, lastAt: events.at(-1)?.at ?? session.startedAt }] : []

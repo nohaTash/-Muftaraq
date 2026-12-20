@@ -14,6 +14,7 @@ export const paths = {
     explore: '/app/explore',
     ai: '/app/ai',
     knowledge: '/app/knowledge',
+    knowledgeTab: (tab: 'map' | 'library' | 'journey' | 'deferred') => `/app/knowledge?tab=${tab}`,
     profile: '/app/profile',
     player: '/app/player',
     content: (contentId: string) => `/app/content/${encodeURIComponent(contentId)}`,

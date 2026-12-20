@@ -1,0 +1,14 @@
+[
+  {
+    "contentId": "CC-WMEG-01",
+    "versionId": "CC-WMEG-01-v1",
+    "mediaId": "MA-CC-WMEG-01",
+    "legacyPath": "/audio/ingested/CC-WMEG-01.mp3"
+  },
+  {
+    "contentId": "CC-WMEG-02",
+    "versionId": "CC-WMEG-02-v1",
+    "mediaId": "MA-CC-WMEG-02",
+    "legacyPath": "/audio/cc/wikimedia-egypt-podcast-ep02.mp3"
+  }
+]

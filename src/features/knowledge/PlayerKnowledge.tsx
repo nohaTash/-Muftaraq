@@ -11,13 +11,13 @@ import { useLocalized } from '@/hooks/useLocalized'
 import { useT } from '@/hooks/useT'
 import type { TranslationKey } from '@/locales/types'
 import { paths } from '@/routes/paths'
-import { knowledgeRepository } from '@/services/repositories/knowledgeRepository'
 import type { KnowledgeConcept, KnowledgeIndex } from '@/types/knowledge'
 import type { Content } from '@/types/media'
 import { ConceptChips, NextIdeaCard, RelationCard, WithKnowledgeIndex } from './components'
 import { contentLines, heardCoverage, lineAt, lookup, passageAt, suggestNext } from './engine'
 import { saveAtMoment } from './saveActions'
-import { useKnowledgeRevision, usePersonalKnowledge } from './useKnowledge'
+import { transcriptReviewLabel } from './source'
+import { usePersonalKnowledge } from './useKnowledge'
 
 /**
  * "This section" (هذا القسم): everything about the part of the episode playing now, in one panel —
@@ -35,12 +35,12 @@ function Panel({ index, content }: { index: KnowledgeIndex; content: Content }) 
   const originalMs = usePlayer((s) => s.originalMs)
   const sessionId = usePlayer((s) => s.sessionId)
   const segment = segmentAt(content.segments, originalMs)
-  const indexed = index.episodes.some((e) => e.contentId === content.id && e.versionId === content.versionId)
-  const passage = indexed ? passageAt(index, content.id, originalMs) : undefined
-  const cue = passage ? lineAt(contentLines(index, content.id, content.versionId), originalMs) : undefined
+  const indexed = index.episodes.find((e) => e.contentId === content.id && e.versionId === content.versionId)
+  const passage = indexed ? passageAt(index, content.id, originalMs, content.versionId, content.audio?.id) : undefined
+  const cue = passage ? lineAt(contentLines(index, content.id, content.versionId, content.audio?.id), originalMs) : undefined
   const relations = passage ? lookup(index).relationsByPassage.get(passage.id) ?? [] : []
-  const concepts = useMemo(() => (indexed && segment ? sectionConcepts(index, content.id, segment.startMs, segment.endMs) : []),
-    [index, indexed, content.id, segment])
+  const concepts = useMemo(() => (indexed && segment ? sectionConcepts(index, content, segment.startMs, segment.endMs) : []),
+    [index, indexed, content, segment])
   const title = segment ? pick(segment.title) : ''
   const anchor: PlayerAnchor = { contentId: content.id, versionId: content.versionId, originalMs, segmentId: segment?.id }
 
@@ -63,7 +63,7 @@ function Panel({ index, content }: { index: KnowledgeIndex; content: Content }) 
           {cue ? (
             <>
               <p data-testid="now-saying" dir="rtl" lang="ar" aria-live="off" className="mt-1 text-body-lg text-ink [overflow-wrap:anywhere]">«{cue.text}»</p>
-              <p className="mt-1 text-caption text-ink-muted">{t('k.auto')}</p>
+              <p className="mt-1 text-caption text-ink-muted">{t(transcriptReviewLabel(indexed.transcriptStatus))}</p>
             </>
           ) : (
             <p className="mt-1 text-small text-ink-muted">{t('k.saved.noTranscript')}</p>
@@ -123,11 +123,11 @@ function SectionProgress({ startMs, endMs, atMs }: { startMs: number; endMs: num
 }
 
 /** The concepts that recur across this section's passages, most frequent first. */
-function sectionConcepts(index: KnowledgeIndex, contentId: string, startMs: number, endMs: number): KnowledgeConcept[] {
+function sectionConcepts(index: KnowledgeIndex, content: Content, startMs: number, endMs: number): KnowledgeConcept[] {
   const l = lookup(index)
   const count = new Map<string, number>()
-  for (const p of index.passages) {
-    if (p.contentId !== contentId || p.endMs <= startMs || p.startMs >= endMs) continue
+  for (const p of l.byContent.get(content.id) ?? []) {
+    if (p.versionId !== content.versionId || (p.mediaId && p.mediaId !== content.audio?.id) || p.endMs <= startMs || p.startMs >= endMs) continue
     for (const id of p.conceptIds) count.set(id, (count.get(id) ?? 0) + 1)
   }
   return [...count].toSorted((a, b) => b[1] - a[1]).map(([id]) => l.concept.get(id)).filter((c): c is KnowledgeConcept => Boolean(c)).slice(0, 6)
@@ -142,7 +142,7 @@ function SaveQuote({ index, content, originalMs, disabled }: { index: KnowledgeI
     setBusy(true)
     try {
       // Saving never pauses playback (spec APP-03: "Save without pause").
-      const result = await saveAtMoment(index, { contentId: content.id, versionId: content.versionId, originalMs, sessionId: usePlayer.getState().sessionId }, 'quote', '')
+      const result = await saveAtMoment(index, { contentId: content.id, versionId: content.versionId, mediaId: content.audio?.id, originalMs, sessionId: usePlayer.getState().sessionId }, 'quote', '')
       if (result.status === 'saved') setMessage({ key: 'k.saved.quote', tone: 'ok' })
       else if (result.status === 'duplicate') setMessage({ key: 'k.saved.duplicate', tone: 'info' })
       else setMessage({ key: 'k.saved.noTranscript', tone: 'info' })
@@ -161,7 +161,7 @@ function SaveQuote({ index, content, originalMs, disabled }: { index: KnowledgeI
       </Button>
       <p role="status" aria-live="polite" className={message ? `mt-2 text-small ${message.tone === 'error' ? 'text-error-ink' : message.tone === 'ok' ? 'text-success-ink' : 'text-ink-muted'}` : 'sr-only'}>
         {message ? t(message.key) : ''}
-        {message?.tone === 'ok' ? <> · <Link to={paths.app.knowledge} className="underline">{t('k.openKnowledge')}</Link></> : null}
+        {message?.tone === 'ok' ? <> · <Link to={paths.app.knowledgeTab('library')} className="underline">{t('k.openKnowledge')}</Link></> : null}
       </p>
     </div>
   )
@@ -173,10 +173,9 @@ export function NextIdea({ index }: { index: KnowledgeIndex }) {
   // Re-read as listening progresses (the engine writes intervals every ~5 s).
   const bucket = usePlayer((s) => Math.floor(s.originalMs / 15_000))
   const personal = usePersonalKnowledge(bucket)
-  if (personal.status !== 'ready') return null
+  if (personal.status !== 'ready' || personal.failed.has('dismissed')) return null
   const coverage = heardCoverage(index, personal.intervals)
   const [first] = suggestNext(index, coverage, personal.saved, personal.dismissed, 1)
   if (!first) return <p className="text-small text-ink-muted">{coverage.size || personal.saved.length ? t('k.next.none') : t('k.next.empty')}</p>
-  const dismiss = (id: string) => void knowledgeRepository.dismissSuggestion(id).then(() => useKnowledgeRevision.getState().bump())
-  return <NextIdeaCard suggestion={first} onDismiss={dismiss} />
+  return <NextIdeaCard key={first.id} suggestion={first} />
 }

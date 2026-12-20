@@ -134,7 +134,12 @@ export interface DeepDive {
   /** Why the other episode goes deeper. */
   reason: Bilingual
   targetContentId: string
+  targetVersionId?: string
   targetStartMs: number
+  /** Editorial context may be the next chapter even when the anchor precedes it. */
+  contextSegmentId?: string
+  /** A permitted Explore link whose interactive policy is still pending. */
+  interactive?: false
 }
 
 export function canPlayContent(content: Content | undefined): content is Content & { audio: MediaAsset } {

@@ -64,6 +64,9 @@ export function validateGraph(content: Content, graph: BranchGraph, find = findC
         segment.startMs < 0 || segment.endMs <= segment.startMs || segment.endMs > content.audio.durationMs ||
         !Number.isSafeInteger(fork.atMs) || fork.atMs <= 0 || fork.atMs >= content.audio.durationMs ||
         fork.atMs < segment.startMs || fork.atMs > segment.endMs || !hasText(fork.context)) errors.push('fork-position')
+    if (fork.contextSegmentId && !content.segments.some((item) => item.id === fork.contextSegmentId && item.contentId === content.id)) {
+      errors.push('fork-context')
+    }
     if (fork.options.length < 2 || fork.options.length > 3) errors.push('options')
     if (fork.decisionSeconds !== undefined && !DECISION_SECONDS.includes(fork.decisionSeconds)) errors.push('timer')
     const fallback = fork.defaultChoice
@@ -90,7 +93,7 @@ export function validateGraph(content: Content, graph: BranchGraph, find = findC
 function legacyForks(content: Content, find: typeof catalogRepository.getContent): ForkPoint[] {
   const groups = new Map<number, NonNullable<Content['deepDives']>>()
   for (const link of content.deepDives ?? []) {
-    if (Number.isSafeInteger(link.endMs) && link.endMs > link.startMs && link.endMs <= (content.audio?.durationMs ?? 0)) {
+    if (link.interactive !== false && Number.isSafeInteger(link.endMs) && link.endMs > link.startMs && link.endMs <= (content.audio?.durationMs ?? 0)) {
       groups.set(link.startMs, [...(groups.get(link.startMs) ?? []), link])
     }
   }
@@ -99,7 +102,7 @@ function legacyForks(content: Content, find: typeof catalogRepository.getContent
     if (!segment || links.length < 2 || links.length > 3) return []
     const options = links.flatMap((link) => {
       const target = find(link.targetContentId)
-      if (!canPlayContent(target)) return []
+      if (!canPlayContent(target) || (link.targetVersionId && target.versionId !== link.targetVersionId)) return []
       return [{
         id: link.id, title: target.title, purpose: link.reason,
         path: { kind: 'divergent' as const, clips: [{
@@ -110,7 +113,11 @@ function legacyForks(content: Content, find: typeof catalogRepository.getContent
       }]
     })
     if (options.length !== links.length) return []
-    return [{ id: `dive:${atMs}`, atMs, segmentId: segment.id, context: links[0].topic, options, defaultChoice: 'continue', autoDefer: false }]
+    const contextSegmentId = links[0].contextSegmentId
+    const sharedContext = contextSegmentId && links.every((link) => link.contextSegmentId === contextSegmentId) &&
+      content.segments.some((item) => item.id === contextSegmentId && item.contentId === content.id)
+    return [{ id: `dive:${atMs}`, atMs, segmentId: segment.id, context: links[0].topic, options, defaultChoice: 'continue', autoDefer: false,
+      ...(sharedContext && { contextSegmentId }) }]
   })
 }
 

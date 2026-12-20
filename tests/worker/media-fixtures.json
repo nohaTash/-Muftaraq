@@ -1,0 +1,24 @@
+{
+  "bytes": {
+    "path": "/media/fixture-content/v1/bytes",
+    "key": "fixtures/sequence.bin",
+    "contentType": "application/octet-stream"
+  },
+  "audio": {
+    "path": "/media/fixture-content/v1/audio",
+    "key": "fixtures/approved-audio.mp3",
+    "contentType": "audio/mpeg",
+    "file": "public/audio/cc/wikimedia-egypt-podcast-ep02.mp3"
+  },
+  "video": {
+    "path": "/media/fixture-content/v1/video",
+    "key": "fixtures/synthetic-motion.mp4",
+    "contentType": "video/mp4",
+    "file": "tests/fixtures/synthetic-motion.mp4"
+  },
+  "missing": {
+    "path": "/media/fixture-content/v1/missing",
+    "key": "fixtures/missing.bin",
+    "contentType": "application/octet-stream"
+  }
+}

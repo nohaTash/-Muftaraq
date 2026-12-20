@@ -1,4 +1,12 @@
-import type { Bilingual } from './media'
+import type { Bilingual, MediaIdentity } from './media'
+
+export interface KnowledgeSource extends Omit<MediaIdentity, 'mediaId'> {
+  mediaId?: string
+  atMs: number
+  passageId?: string
+  passageStartMs?: number
+  passageEndMs?: number
+}
 
 /**
  * Knowledge index produced offline by scripts/knowledge/build_index.py from real transcripts.
@@ -15,6 +23,7 @@ export interface KnowledgeCue {
 
 export interface KnowledgePassage {
   id: string
+  mediaId?: string
   contentId: string
   versionId: string
   startMs: number
@@ -72,6 +81,17 @@ export interface KnowledgeIndex {
 
 export type SavedKind = 'quote' | 'idea'
 
+export type LibraryLabelKind = 'collection' | 'tag'
+
+export interface LibraryLabel {
+  id: string
+  kind: LibraryLabelKind
+  name: string
+  normalizedName: string
+  createdAt: string
+  updatedAt: string
+}
+
 /** A user's saved knowledge. Quotes copy verbatim cue text with exact timing; ideas are the user's own words. */
 export interface SavedItem {
   id: string
@@ -79,6 +99,11 @@ export interface SavedItem {
   contentId: string
   versionId: string
   passageId: string
+  mediaId?: string
+  captureMs?: number
+  /** Device-local organization, independent from indexed concepts and source identity. */
+  collectionIds?: string[]
+  tagIds?: string[]
   /** Listening session the item was saved in (journey summary). */
   sessionId: string | null
   startMs: number

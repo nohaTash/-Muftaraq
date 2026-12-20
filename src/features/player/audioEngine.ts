@@ -318,6 +318,34 @@ class AudioEngine {
     return start
   }
 
+  startKnowledgeSource(content: Content, atMs: number) {
+    const start = this.startQueue.then(async () => {
+      await this.init()
+      if (this.get().branch.pending) return 'pending' as const
+      await this.loadAndPlay(content, { startAtMs: atMs })
+      return 'started' as const
+    })
+    this.startQueue = start.then(() => undefined, () => undefined)
+    return start
+  }
+
+  seekKnowledgeSource(content: Content, atMs: number) {
+    const { branch } = this.get()
+    if (branch.pending) return 'pending' as const
+    const origin = this.content
+    const current = activeClip(this.graph, branch.active)
+    const source = current && origin ? resolveClipSource(origin, current.clip) : undefined
+    if (!this.audio || branch.pathCompleted || (current && !source) ||
+        (source?.content ?? origin)?.id !== content.id || (source?.content ?? origin)?.versionId !== content.versionId ||
+        (source?.media ?? origin?.audio)?.id !== content.audio?.id ||
+        (current && (atMs < current.clip.startMs || atMs >= current.clip.endMs))) return 'unavailable' as const
+    this.seek(atMs)
+  }
+
+  get activeMediaPositionMs() {
+    return this.audio && !['loading', 'seeking'].includes(this.get().transport) ? this.mediaMs() : this.get().positionMs
+  }
+
   private async loadAndPlay(content: Content, options: StartOptions, play = true) {
     if (!canPlayContent(content)) return
     await this.init()
@@ -623,6 +651,15 @@ class AudioEngine {
       await deferredRepository.dismiss(id)
       this.set((state) => ({ deferredRevision: state.deferredRevision + 1 }))
     })
+  }
+
+  async restoreDeferred(id: string) {
+    let restored = false
+    await this.queueDeferred(async () => {
+      restored = await deferredRepository.restore(id)
+      if (restored) this.set((state) => ({ deferredRevision: state.deferredRevision + 1 }))
+    })
+    return restored
   }
 
   startDeferred(id: string, optionId: string) {

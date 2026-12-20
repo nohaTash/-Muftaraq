@@ -60,6 +60,7 @@ test('both authored axis-14 destinations share a decision and remain available f
   await expect(decision.getByRole('button', { name: second.title.en, exact: true })).toBeVisible()
   await decision.getByRole('button', { name: 'Defer and continue' }).click()
   await page.getByRole('link', { name: 'My Knowledge', exact: true }).filter({ visible: true }).click()
+  await page.getByRole('tab', { name: 'Deferred Exploration', exact: true }).click()
   const deferred = page.getByRole('region', { name: 'Deferred exploration' })
   await deferred.getByRole('button', { name: first.title.en, exact: true }).click()
   await expect.poll(() => page.locator('video').evaluate((media: HTMLVideoElement) => media.currentSrc)).toContain(destinations[0])

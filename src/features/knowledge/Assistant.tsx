@@ -67,7 +67,9 @@ function AnswerView({ index, result, onAsk }: { index: KnowledgeIndex; result: A
             <ul className="mt-2 space-y-3">
               {g.hits.map((h) => (
                 <li key={h.passage.id}>
-                  <QuoteBlock passage={h.passage} startMs={h.matchedCues[0].startMs} endMs={h.matchedCues.at(-1)!.endMs}
+                  <QuoteBlock passage={h.passage} showIdentity reviewStatus={index.episodes.find((episode) =>
+                    episode.contentId === h.passage.contentId && episode.versionId === h.passage.versionId)?.transcriptStatus}
+                    startMs={h.matchedCues[0].startMs} endMs={h.matchedCues.at(-1)!.endMs}
                     text={h.matchedCues.map((c) => c.text).join(' … ')} />
                 </li>
               ))}

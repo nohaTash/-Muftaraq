@@ -1,0 +1,27 @@
+{
+  "origin": {
+    "contentId": "LOCAL-R2-ORIGIN",
+    "versionId": "LOCAL-R2-ORIGIN-v1",
+    "mediaId": "LOCAL-R2-AUDIO",
+    "key": "player-fixtures/synthetic-signal.wav",
+    "contentType": "audio/wav",
+    "durationMs": 18000
+  },
+  "video": {
+    "contentId": "LOCAL-R2-VIDEO",
+    "versionId": "LOCAL-R2-VIDEO-v1",
+    "mediaId": "LOCAL-R2-MOTION",
+    "key": "player-fixtures/synthetic-motion.mp4",
+    "contentType": "video/mp4",
+    "durationMs": 18000,
+    "file": "tests/fixtures/synthetic-motion.mp4"
+  },
+  "missing": {
+    "contentId": "LOCAL-R2-MISSING",
+    "versionId": "LOCAL-R2-MISSING-v1",
+    "mediaId": "LOCAL-R2-MISSING-MOTION",
+    "key": "player-fixtures/absent.mp4",
+    "contentType": "video/mp4",
+    "durationMs": 18000
+  }
+}

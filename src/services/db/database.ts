@@ -4,7 +4,7 @@
  * (spec ch.18: "Repository layer isolates persistence").
  */
 export const DB_NAME = 'muftaraq'
-export const DB_VERSION = 6
+export const DB_VERSION = 7
 
 export type StoreName =
   | 'sessions' | 'intervals' | 'progress' | 'balance' | 'branchCheckpoints' | 'deferred'
@@ -15,12 +15,14 @@ export type StoreName =
   // v5 — moves between episodes taken through a fork (the personal path)
   | 'transitions'
   | 'learningEvents'
+  | 'libraryLabels'
 
 let dbPromise: Promise<IDBDatabase> | null = null
 
 export function openDatabase(): Promise<IDBDatabase> {
   dbPromise ??= new Promise((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, DB_VERSION)
+    let blocked = false
     request.onupgradeneeded = () => {
       const db = request.result
       if (!db.objectStoreNames.contains('sessions')) db.createObjectStore('sessions', { keyPath: 'id' })
@@ -49,9 +51,14 @@ export function openDatabase(): Promise<IDBDatabase> {
         const events = db.createObjectStore('learningEvents', { keyPath: ['sessionId', 'order'] })
         events.createIndex('bySession', 'sessionId')
       }
+      if (!db.objectStoreNames.contains('libraryLabels')) {
+        const labels = db.createObjectStore('libraryLabels', { keyPath: 'id' })
+        labels.createIndex('byKindName', ['kind', 'normalizedName'], { unique: true })
+      }
     }
     request.onsuccess = () => {
       const db = request.result
+      if (blocked) { db.close(); return }
       db.onversionchange = () => {
         db.close()
         dbPromise = null
@@ -59,8 +66,11 @@ export function openDatabase(): Promise<IDBDatabase> {
       resolve(db)
     }
     request.onerror = () => reject(request.error)
+    request.onblocked = () => { blocked = true; reject(new Error('The local database is open in another tab')) }
   })
-  return dbPromise
+  const pending = dbPromise
+  void pending.catch(() => { if (dbPromise === pending) dbPromise = null })
+  return pending
 }
 
 /** Turns an IDBRequest into a Promise. */
@@ -72,20 +82,30 @@ export function promisify<T>(request: IDBRequest<T>): Promise<T> {
 }
 
 /** Runs `work` inside one transaction and resolves when it has committed. */
-export async function withStore<T>(
-  name: StoreName,
+export async function withStores<T>(
+  names: StoreName[],
   mode: IDBTransactionMode,
-  work: (store: IDBObjectStore) => Promise<T> | T,
+  work: (tx: IDBTransaction) => Promise<T> | T,
 ): Promise<T> {
   const db = await openDatabase()
-  const tx = db.transaction(name, mode)
-  const result = await work(tx.objectStore(name))
-  await new Promise<void>((resolve, reject) => {
+  const tx = db.transaction(names, mode)
+  const committed = new Promise<void>((resolve, reject) => {
     tx.oncomplete = () => resolve()
-    tx.onerror = () => reject(tx.error)
-    tx.onabort = () => reject(tx.error)
+    tx.onabort = () => reject(tx.error ?? new Error('Local transaction aborted'))
   })
-  return result
+  void committed.catch(() => {})
+  try {
+    const result = await work(tx)
+    await committed
+    return result
+  } catch (error) {
+    try { tx.abort() } catch { /* Already finished. */ }
+    throw error
+  }
+}
+
+export function withStore<T>(name: StoreName, mode: IDBTransactionMode, work: (store: IDBObjectStore) => Promise<T> | T) {
+  return withStores([name], mode, (tx) => work(tx.objectStore(name)))
 }
 
 /** Test helper: forget the cached connection (used with fake-indexeddb). */

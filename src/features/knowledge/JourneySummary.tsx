@@ -14,6 +14,7 @@ import { catalogRepository } from '@/services/repositories/catalogRepository'
 import type { SessionEvidence } from '@/types/listening'
 import { QuoteBlock } from './components'
 import { heardCoverage, lookup } from './engine'
+import { savedPassage, savedSource } from './source'
 import { useKnowledgeIndex, usePersonalKnowledge } from './useKnowledge'
 
 export function JourneySummary({ sessionId }: { sessionId: string }) {
@@ -31,7 +32,7 @@ export function JourneySummary({ sessionId }: { sessionId: string }) {
   if (loaded?.id !== sessionId) return <p role="status" className="py-8 text-small text-ink-muted">{t('state.loading')}</p>
   if (!loaded.evidence) return (
     <StateView headingLevel="h1" icon={<SearchX />} title={t('k.sum.notFound.title')} body={t('k.sum.notFound.body')}
-      action={<ButtonLink to={paths.app.knowledge}>{t('screen.APP-07.title')}</ButtonLink>} />
+      action={<ButtonLink to={paths.app.knowledgeTab('library')}>{t('screen.APP-07.title')}</ButtonLink>} />
   )
   return <Summary evidence={loaded.evidence} />
 }
@@ -107,9 +108,11 @@ function Summary({ evidence }: { evidence: SessionEvidence }) {
         <h2 id="sum-saved" className="text-h3 text-ink">{t('k.sum.saved')}</h2>
         {!saved.length ? <p className="mt-2 text-small text-ink-muted">{t('k.sum.noSaved')}</p>
           : <ul className="mt-2 grid gap-3 md:grid-cols-2">{saved.map((item) => {
-            const passage = index && lookup(index).passage.get(item.passageId)
+            const passage = savedPassage(index, item)
             return <li key={item.id}>{passage
-              ? <QuoteBlock compact passage={passage} startMs={item.startMs} endMs={item.endMs} text={item.quote ?? item.note}
+              ? <QuoteBlock compact passage={passage} source={savedSource(item)} showIdentity reviewStatus={index?.episodes.find((episode) =>
+                episode.contentId === item.contentId && episode.versionId === item.versionId)?.transcriptStatus}
+                startMs={item.startMs} endMs={item.endMs} text={item.quote ?? item.note}
                 label={t(item.kind === 'quote' ? 'k.mine.quote' : 'k.mine.idea')} />
               : <p dir="auto">{item.note || item.quote}</p>}</li>
           })}</ul>}

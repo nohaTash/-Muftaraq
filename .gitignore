@@ -1,7 +1,10 @@
 node_modules
 dist
+/dist-team-review/
 *.local
 .vite
+.wrangler/
+/worker/worker-configuration.d.ts
 coverage
 test-results
 playwright-report
@@ -9,6 +12,9 @@ playwright-report
 .env
 .env.*
 !.env.example
+!/.env.r2.local.example
+.dev.vars
+.dev.vars.*
 .claude/
 *.log
 
@@ -27,3 +33,6 @@ public/knowledge/index.local.json
 
 # Transcription comparisons (clips of media whose rights are unconfirmed) stay local.
 knowledge/compare/
+
+# Hanouf delivery and local approval records are server-side only.
+/.muftaraq-private/

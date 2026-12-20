@@ -61,7 +61,7 @@ export function PlayerModeSelector({ graph }: { graph?: BranchGraph }) {
   )
 }
 
-export function InteractiveDecision({ graph }: { graph?: BranchGraph }) {
+export function InteractiveDecision({ graph, content }: { graph?: BranchGraph; content: Content }) {
   const t = useT()
   const pick = useLocalized()
   const pending = usePlayer((state) => state.branch.pending)
@@ -70,12 +70,14 @@ export function InteractiveDecision({ graph }: { graph?: BranchGraph }) {
   const encounterId = pending?.id
   useEffect(() => { if (encounterId) heading.current?.focus() }, [encounterId])
   if (!pending || !fork) return null
+  const chapter = content.segments.find((item) => item.id === fork.contextSegmentId)
   return (
     <section aria-labelledby="fork-decision" className="min-w-0 rounded-lg border border-line-strong bg-surface p-4 sm:p-5">
       <div className="flex items-start justify-between gap-3">
         <h2 id="fork-decision" tabIndex={-1} ref={heading} className="scroll-my-20 text-h3 text-ink">{t('branch.decision')}</h2>
         <GitFork className="size-5 shrink-0 text-accent-ink" aria-hidden="true" />
       </div>
+      {chapter ? <p className="mt-2 text-small text-ink-muted">{pick(chapter.title)}</p> : null}
       <p className="mt-2 text-body text-ink-muted">{pick(fork.context)}</p>
       {pending.remainingMs !== null ? (
         <div className="mt-3 flex flex-wrap items-center gap-x-3">
