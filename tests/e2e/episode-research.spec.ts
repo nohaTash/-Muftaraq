@@ -8,11 +8,12 @@ async function newEpisode(page:Page,title:string){
   await expect(page).toHaveURL(/production\?episode=/)
 }
 
-test('Arabic episode research, real offline network and saved reference',async({page})=>{
+test('Arabic episode research, real offline network and saved reference',async({page},info)=>{
   await page.goto('http://127.0.0.1:5173/studio/WS-DEMO/content?lang=ar')
   await page.getByRole('button',{name:'حلقة جديدة',exact:true}).click()
   await newEpisode(page,'حلقة بحث')
   await expect(page.locator('[data-paper]')).toHaveCount(21)
+  await page.screenshot({path:info.outputPath('studio-offline-research.png'),fullPage:true})
   await page.locator('[data-paper]').nth(2).click()
   await page.getByRole('button',{name:/قائمة ·/}).click()
   await expect(page.getByRole('button',{name:/خريطة ·/})).toBeVisible()
@@ -22,8 +23,10 @@ test('Arabic episode research, real offline network and saved reference',async({
   await page.getByText('الموجز والأدلة والأسئلة · 1').click()
   await expect(page.getByRole('link',{name:/\[1\] Deep learning/})).toBeVisible()
 })
-test('local publication requires timecodes, rights and explicit approval',async({page})=>{
+test('local publication requires timecodes, rights and explicit approval',async({page},info)=>{
   await page.goto('http://127.0.0.1:5173/studio/WS-DEMO/content?lang=en')
+  await expect(page.getByRole('button',{name:'New episode',exact:true})).toBeVisible()
+  await page.screenshot({path:info.outputPath('studio-episode-library.png'),fullPage:true})
   await page.getByRole('button',{name:'New episode',exact:true}).click()
   await newEpisode(page,'Publication test')
   await page.getByLabel('Objective',{exact:true}).fill('Validate a local recording')

@@ -35,6 +35,8 @@ export default defineConfig(({ command, mode, isPreview }) => {
     plugins: [react(), tailwindcss(), ...(studioLiveResearch ? [research()] : []), localR2Plugin(localR2Review), {
       name: 'restrict-private-dev-files',
       configureServer(server) {
+        // The protected R2 middleware owns its routes and their response contract.
+        if (localR2Review) return
         server.middlewares.use((request, response, next) => {
           let path: string
           try {
@@ -46,7 +48,7 @@ export default defineConfig(({ command, mode, isPreview }) => {
           const privatePath = /(?:^|\/)(?:\.env(?:\.|\/|$)|\.dev\.vars(?:\.|\/|$)|\.muftaraq-private(?:\/|$))/i.test(path)
           const reviewAsset = /(?:^|\/)public\/video(?:\/|$)|^\/video(?:\/|$)|\.local\.json$/i.test(path)
           if (privatePath || (reviewAsset && !localMediaReview)) {
-            response.writeHead(404, { 'Cache-Control': 'no-store' }).end()
+            response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }).end('Not found')
             return
           }
           next()

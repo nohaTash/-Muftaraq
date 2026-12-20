@@ -87,6 +87,9 @@ test('both Axis 14 options persist as deferred and start independently from thei
   await panel.getByRole('button', { name: 'Fixture first destination', exact: true }).click()
   await expect.poll(() => currentTime(page)).toBeGreaterThan(2.35)
   await page.getByRole('button', { name: 'Pause', exact: true }).click()
+  await page.getByRole('link', { name: 'My Knowledge', exact: true }).filter({ visible: true }).first().click()
+  await page.getByRole('tab', { name: 'Deferred Exploration', exact: true }).click()
+  await expect(page.getByRole('tabpanel', { name: 'Deferred Exploration' })).toContainText('Partially explored')
   panel = await openDeferred()
   await expect(panel).toContainText('Partially explored')
   const readGroup = () => page.evaluate(async ({ modulePath, contentId }) => {

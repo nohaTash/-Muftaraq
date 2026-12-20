@@ -1,18 +1,19 @@
 import { Blob as NodeBlob } from 'node:buffer'
-import { IDBDatabase, IDBFactory } from 'fake-indexeddb'
+import { IDBDatabase as FakeDatabase, IDBFactory } from 'fake-indexeddb'
 import { DB_NAME, DB_VERSION, openDatabase, promisify, resetDatabaseConnection } from '@/services/db/database'
 import type { StoreName } from '@/services/db/database'
 
 type Fixture = {
   name: StoreName
   keyPath: string | string[]
+  autoIncrement?: boolean
   row: Record<string, unknown>
   indexes?: [name: string, keyPath: string | string[], unique?: boolean][]
 }
 
 const listening: Fixture[] = [
   { name: 'sessions', keyPath: 'id', row: { id: 'session', contentId: 'source' } },
-  { name: 'intervals', keyPath: 'id', row: { id: 1, sessionId: 'session', contentId: 'source', startMs: 1200 },
+  { name: 'intervals', keyPath: 'id', autoIncrement: true, row: { id: 1, sessionId: 'session', contentId: 'source', startMs: 1200 },
     indexes: [['bySession', 'sessionId'], ['byContent', 'contentId']] },
   { name: 'progress', keyPath: 'contentId', row: { contentId: 'source', positionMs: 2401 } },
   { name: 'balance', keyPath: 'date', row: { date: '2026-12-20', consumedMs: 1201 } },
@@ -28,7 +29,7 @@ const memory: Fixture[] = [
   { name: 'discoveries', keyPath: 'relationId', row: { relationId: 'rel', via: 'knowledge' } },
   { name: 'dismissedSuggestions', keyPath: 'id', row: { id: 'dismissed' } },
   { name: 'laterDives', keyPath: 'id', row: { id: 'legacy' } },
-  { name: 'transitions', keyPath: 'id', row: { id: 1, contentId: 'source', atMs: 2401 } },
+  { name: 'transitions', keyPath: 'id', autoIncrement: true, row: { id: 1, contentId: 'source', atMs: 2401 } },
 ]
 const evidence: Fixture[] = [
   { name: 'learningEvents', keyPath: ['sessionId', 'order'], row: { sessionId: 'session', order: 1, atMs: 2401 },
@@ -53,7 +54,7 @@ async function seed(version: number, fixtures: Fixture[], name = DB_NAME) {
   const request = indexedDB.open(name, version)
   request.onupgradeneeded = () => {
     for (const fixture of fixtures) {
-      const store = request.result.createObjectStore(fixture.name, { keyPath: fixture.keyPath })
+      const store = request.result.createObjectStore(fixture.name, { keyPath: fixture.keyPath, autoIncrement: fixture.autoIncrement })
       for (const [index, key, unique] of fixture.indexes ?? []) store.createIndex(index, key, { unique })
       store.add(fixture.row)
     }
@@ -68,6 +69,7 @@ function expectUnifiedSchema(db: IDBDatabase) {
   for (const fixture of expected) {
     const store = transaction.objectStore(fixture.name)
     expect(store.keyPath).toEqual(fixture.keyPath)
+    expect(store.autoIncrement).toBe(fixture.autoIncrement ?? false)
     for (const [name, key, unique] of fixture.indexes ?? []) {
       expect(store.index(name).keyPath).toEqual(key)
       expect(store.index(name).unique).toBe(unique ?? false)
@@ -127,8 +129,8 @@ it('creates a fresh v8 schema while leaving the separate Studio episode database
 it('keeps the prior v7 data if the v8 transaction aborts and can retry', async () => {
   const prior = await seed(7, listener7)
   prior.close()
-  const create = IDBDatabase.prototype.createObjectStore
-  const abort = vi.spyOn(IDBDatabase.prototype, 'createObjectStore').mockImplementation(function (this: IDBDatabase, ...args) {
+  const create = FakeDatabase.prototype.createObjectStore
+  const abort = vi.spyOn(FakeDatabase.prototype, 'createObjectStore').mockImplementation(function (this: FakeDatabase, ...args) {
     const store = create.apply(this, args)
     if (args[0] === 'studioMediaFiles') store.transaction.abort()
     return store
