@@ -210,8 +210,10 @@ test.describe('isolated synthetic APP-03', () => {
     await decision(page).getByRole('button', { name: 'Resume decision timer' }).click()
     await page.clock.runFor(16_000)
     await expect(page.getByRole('region', { name: 'Listening path' })).toContainText('Timed out')
-    const records = await read<{ branch: { decisions: unknown[] } }>(page, 'branchCheckpoints')
-    expect(records[0].branch.decisions).toHaveLength(1)
+    await expect.poll(async () => {
+      const records = await read<{ branch: { decisions: unknown[] } }>(page, 'branchCheckpoints')
+      return records[0]?.branch.decisions.length ?? 0
+    }).toBe(1)
     expect(await read(page, 'deferred')).toHaveLength(0)
   })
 

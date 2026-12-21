@@ -130,7 +130,7 @@ it('keeps the prior v7 data if the v8 transaction aborts and can retry', async (
   const prior = await seed(7, listener7)
   prior.close()
   const create = FakeDatabase.prototype.createObjectStore
-  const abort = vi.spyOn(FakeDatabase.prototype, 'createObjectStore').mockImplementation(function (this: FakeDatabase, ...args) {
+  const abort = vi.spyOn(FakeDatabase.prototype, 'createObjectStore').mockImplementation(function (this: InstanceType<typeof FakeDatabase>, ...args) {
     const store = create.apply(this, args)
     if (args[0] === 'studioMediaFiles') store.transaction.abort()
     return store
