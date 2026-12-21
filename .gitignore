@@ -36,3 +36,6 @@ knowledge/compare/
 
 # Hanouf delivery and local approval records are server-side only.
 /.muftaraq-private/
+
+# Studio AI local Python environment
+/.venv-ai/

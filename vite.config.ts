@@ -79,6 +79,9 @@ export default defineConfig(({ command, mode, isPreview }) => {
     ...(editorialReview ? { cacheDir: 'node_modules/.vite-real-audio-review' } : {}),
     server: { port: localR2Review ? localR2Port : editorialReview ? 5174 : localMediaReview ? 5175 : 5173, host: '127.0.0.1', strictPort: true,
       ...(localR2Review ? { cors: false } : {}),
+      ...(command === 'serve' && mode === 'development' && !isPreview ? {
+        proxy: { '/api/muftaraq-ai': { target: 'http://127.0.0.1:8765', changeOrigin: false, proxyTimeout: 240_000, timeout: 240_000 } },
+      } : {}),
       fs: { deny: ['.env', '.env.*', '.dev.vars', '.dev.vars.*', '*.{crt,pem,key,p12,pfx,cer,der}',
         '.npmrc', '.yarnrc.yml', '**/.git/**', '**/.muftaraq-private/**',
         ...(!localMediaReview ? ['**/*.local.json', '**/public/video/**'] : []),

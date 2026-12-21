@@ -1,14 +1,14 @@
 /**
  * Muftaraq AI: the one place where the Studio talks to an AI model.
  *
- * NOT CONNECTED YET. To connect it, add a server endpoint (like server/research.ts),
- * so the model key stays in .env and never reaches the browser:
+ * Local demo backend: server/ai/app.py, proxied by Vite development server.
+ * The model key stays in .env and never reaches the browser:
  *
  *   POST /api/muftaraq-ai            Content-Type: application/json
  *   body:  { workspace: string, locale: 'ar' | 'en', messages: ChatMessage[], context: AIContext }
  *   reply: 200 { text: string }
  *
- *   The settings page checks the connection with body { ping: true } (any JSON reply means connected).
+ *   The settings page checks the connection with body { ping: true } (successful JSON response).
  *
  * Until that endpoint answers (404, no server, not JSON), the chat says it is not connected yet.
  * The context carries the workspace's real listener requests so suggestions can be grounded in them;
@@ -47,7 +47,7 @@ export async function askMuftaraqAI(
     response = await fetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(input),
+      body: JSON.stringify({ ...input, messages: input.messages.slice(-12) }),
       signal,
     })
   } catch (error) {
@@ -72,7 +72,7 @@ export async function isMuftaraqAIConnected(signal?: AbortSignal): Promise<boole
       body: JSON.stringify({ ping: true }),
       signal,
     })
-    return ![404, 405, 501].includes(response.status) && !!response.headers.get('content-type')?.includes('application/json')
+    return response.ok && !!response.headers.get('content-type')?.includes('application/json')
   } catch {
     return false
   }
