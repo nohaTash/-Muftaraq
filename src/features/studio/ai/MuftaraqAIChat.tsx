@@ -1,141 +1,150 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Send, Sparkles, X } from 'lucide-react'
-import { Button, ButtonLink } from '@/components/ui/Button'
+import { useEffect, useRef, useState } from 'react'
+import { ArrowUp, Minus, Plus, X } from 'lucide-react'
+import Markdown from 'react-markdown'
+import { Link } from 'react-router'
 import { paths } from '@/routes/paths'
 import { useLanguage } from '../connect/ProfileForm'
-import { askMuftaraqAI, contextFor, NotConnectedError, type ChatMessage } from './muftaraqAI'
+import { askMuftaraqAI, contextFor, NotConnectedError, type ChatMessage, type Source } from './muftaraqAI'
+import './assistant.css'
 
-type Status = 'idle' | 'thinking' | 'notConnected' | 'failed'
+function Sources({ items, label }: { items: Source[]; label: string }) {
+  const unique = new Map(items.map(s => [s.source_ref || s.title, s]))
+  return <details className="mf-sources" open>
+    <summary>{label} · {unique.size}</summary>
+    {[...unique].map(([id, s]) => {
+      const citation = [s.title, s.authors?.slice(0, 2).join(', '), s.year].filter(Boolean).join(' · ')
+      return <p dir="auto" key={id}>{/^https?:\/\//i.test(s.source_ref)
+        ? <a href={s.source_ref} target="_blank" rel="noopener noreferrer">{citation || id}</a>
+        : citation}</p>
+    })}
+  </details>
+}
 
-/** The Muftaraq AI chat: helps find the next episode idea. The model itself is wired in muftaraqAI.ts. */
-export function MuftaraqAIChat({ workspace, open, onClose }: { workspace: string; open: boolean; onClose: () => void }) {
+export function MuftaraqAIChat({ workspace }: { workspace: string }) {
   const { t, locale } = useLanguage()
-  const dialogRef = useRef<HTMLDialogElement>(null)
-  const listRef = useRef<HTMLDivElement>(null)
+  const title = t('Muftaraq AI', 'مُفترق AI')
+  const [open, setOpen] = useState(() => new URLSearchParams(location.search).get('ai') === 'open')
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [draft, setDraft] = useState('')
-  const [status, setStatus] = useState<Status>('idle')
-
-  useEffect(() => {
-    const dialog = dialogRef.current
-    if (!dialog) return
-    if (open && !dialog.open) dialog.showModal()
-    if (!open && dialog.open) dialog.close()
-  }, [open])
-  useEffect(() => {
-    listRef.current?.scrollTo?.({ top: listRef.current.scrollHeight })
-  }, [messages, status])
-
-  const starters = [
-    t('What do my listeners ask for most?', 'وش أكثر شي يطلبه مستمعيني؟'),
-    t('Suggest an episode idea for me', 'اقترح لي فكرة حلقة'),
-    t('What topic have I not covered enough?', 'وش الموضوع اللي ما غطّيته كفاية؟'),
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const session = useRef('')
+  const pending = useRef<AbortController | null>(null)
+  const log = useRef<HTMLDivElement>(null)
+  const input = useRef<HTMLTextAreaElement>(null)
+  const launcher = useRef<HTMLButtonElement>(null)
+  const questions = [
+    t('What is my audience interested in?', 'وش المواضيع اللي يهتم فيها جمهوري؟'),
+    t('Suggest an episode idea for me', 'اقترح لي فكرة حلقة جديدة عن علم النفس.'),
+    t('Recommend a specialist in childhood anxiety.', 'رشّح لي ضيف متخصص في قلق الأطفال.'),
+    t('Have we covered burnout before?', 'هل سبق تناول الاحتراق الوظيفي في الحلقات؟'),
   ]
+  useEffect(() => () => pending.current?.abort(), [])
+  useEffect(() => { if (open) input.current?.focus() }, [open])
+  useEffect(() => {
+    if (log.current) log.current.scrollTop = log.current.scrollHeight
+  }, [busy, open, error, messages])
 
-  async function send(text: string) {
-    const question = text.trim()
-    if (!question || status === 'thinking') return
-    const next: ChatMessage[] = [...messages, { role: 'user', text: question }]
-    setMessages(next)
+  function hide() {
+    setOpen(false)
+    requestAnimationFrame(() => launcher.current?.focus())
+  }
+  function reset() {
+    pending.current?.abort()
+    pending.current = null
+    session.current = ''
+    setMessages([])
+    setError('')
+    setBusy(false)
     setDraft('')
-    setStatus('thinking')
+    input.current?.focus()
+  }
+  async function submit(value: string) {
+    const text = value.trim()
+    if (!text || pending.current) return
+    const controller = new AbortController()
+    pending.current = controller
+    const timeout = window.setTimeout(() => controller.abort(), 300000)
+    const question = { role: 'user' as const, text }
+    setMessages(prev => error && prev.at(-1)?.text === text ? prev : [...prev, question])
+    setDraft('')
+    setBusy(true)
+    setError('')
     try {
-      const reply = await askMuftaraqAI({ workspace, locale, messages: next, context: contextFor(workspace, locale) })
-      setMessages([...next, { role: 'assistant', text: reply }])
-      setStatus('idle')
-    } catch (error) {
-      setStatus(error instanceof NotConnectedError ? 'notConnected' : 'failed')
+      session.current ||= crypto.randomUUID()
+      const reply = await askMuftaraqAI({ workspace, locale, sessionId: session.current,
+        messages: [question], context: contextFor(workspace, locale) }, controller.signal)
+      if (pending.current === controller) setMessages(prev => [...prev, { ...reply, role: 'assistant' }])
+    } catch (e) {
+      if (pending.current !== controller) return
+      setError(e instanceof NotConnectedError ? t('Assistant not connected yet.', 'تعذّر الاتصال بخادم المساعد.')
+        : e instanceof Error && e.message === '429' ? t('Busy. Retry shortly.', 'الخدمة مشغولة، حاولي بعد قليل.')
+        : controller.signal.aborted || (e instanceof Error && e.message === '504')
+          ? t('Request timed out.', 'انتهت مهلة الطلب، حاولي مجددًا.')
+          : t('Could not get a reply. Please retry.', 'تعذّر الحصول على إجابة. أعيدي المحاولة.'))
+    } finally {
+      clearTimeout(timeout)
+      if (pending.current === controller) {
+        pending.current = null
+        setBusy(false)
+      }
     }
   }
-  const submit = (event: FormEvent) => {
-    event.preventDefault()
-    void send(draft)
-  }
-
-  return (
-    <dialog
-      ref={dialogRef}
-      aria-labelledby="muftaraq-ai-title"
-      onCancel={(event) => {
-        event.preventDefault()
-        onClose()
-      }}
-      className="m-auto h-[min(88vh,46rem)] w-[min(94vw,40rem)] rounded-lg border border-line bg-surface p-0 text-ink shadow-xl backdrop:bg-scrim"
-    >
-      <div className="flex h-full flex-col">
-        <header className="flex items-start gap-3 border-b border-line p-4">
-          <span aria-hidden="true" className="brand-path grid size-10 shrink-0 place-items-center rounded-full text-white">
-            <Sparkles className="size-5" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <h2 id="muftaraq-ai-title" className="text-h4 font-semibold">{t('Muftaraq AI', 'مُفترق AI')}</h2>
-            <p className="text-small text-ink-muted">{t('Helps you find your next episode, from what your listeners ask for.', 'يساعدك تلقين حلقتك الجاية، من اللي يطلبه مستمعينك.')}</p>
-          </div>
-          <Button variant="ghost" size="sm" aria-label={t('Close', 'إغلاق')} onClick={onClose}>
-            <X aria-hidden="true" />
-          </Button>
-        </header>
-
-        <div ref={listRef} className="flex flex-1 flex-col gap-3 overflow-y-auto p-4" aria-live="polite">
-          <p className="max-w-[85%] rounded-md bg-elevated p-3 text-small">
-            {t('Hi! Tell me what interests you, and I will suggest episode ideas based on your listeners’ requests.', 'أهلًا! قولي لي وش يهمك، وأقترح عليك أفكار حلقات مبنية على طلبات مستمعينك.')}
-          </p>
-          {messages.length === 0 && (
-            <div className="flex flex-wrap gap-2">
-              {starters.map((s) => (
-                <button key={s} type="button" onClick={() => void send(s)} className="pressable rounded-full border border-line bg-surface px-3 py-1.5 text-small hover:border-line-strong">
-                  {s}
-                </button>
-              ))}
-            </div>
-          )}
-          {messages.map((m, i) => (
-            <p key={i} className={'max-w-[85%] whitespace-pre-line rounded-md p-3 text-small ' + (m.role === 'user' ? 'ms-auto bg-accent-soft' : 'bg-elevated')}>
-              {m.text}
-            </p>
-          ))}
-          {status === 'thinking' && <p role="status" className="text-small text-ink-muted">{t('Thinking…', 'يفكّر…')}</p>}
-          {status === 'notConnected' && (
-            <p role="status" className="rounded-md border border-dashed border-line-strong p-3 text-small text-ink-muted">
-              {t('Muftaraq AI is not connected yet. It will answer here once it is.', 'مُفترق AI ما انربط للحين، وبيرد عليك هنا أول ما ينربط.')}
-            </p>
-          )}
-          {status === 'failed' && (
-            <p role="alert" className="rounded-md border border-error/30 bg-error/10 p-3 text-small text-error-ink">
-              {t('Something went wrong. Try again.', 'صار خطأ. جرّبي مرة ثانية.')}
-            </p>
-          )}
+  if (!open) return <button ref={launcher} type="button" className="mf-launch bg-surface text-ink border-line"
+    onClick={() => setOpen(true)}><span className="mf-orb" />{title}</button>
+  return <aside role="dialog" aria-label={title} dir={locale === 'ar' ? 'rtl' : 'ltr'}
+    className="mf-chat bg-surface text-ink border-line" onKeyDown={e => { if (e.key === 'Escape') hide() }}>
+    <header className="flex items-center gap-2 border-b border-line p-3">
+      <span className="mf-orb" /><strong className="flex-1">{title}</strong>
+      <button aria-label={t('New conversation','محادثة جديدة')} onClick={reset}><Plus /></button>
+      <button aria-label={t('Minimize','تصغير')} onClick={hide}><Minus /></button>
+      <button aria-label={t('Close','إغلاق')} onClick={() => { reset(); hide() }}><X /></button>
+    </header>
+    <div ref={log} className="mf-thread" role="log">
+      {!messages.length && <div className="mf-intro">
+        <span className="mf-orb" />
+        <h2>{t('Hello, I’m Muftaraq.', 'أهلًا، أنا مُفترق.')}</h2>
+        <p className="text-ink-muted">{t('How can I help you today?', 'مساعدك الذكي، كيف أقدر أساعدك اليوم؟')}</p>
+        <div className="grid grid-cols-2 gap-2 mt-7">
+          {questions.map(q => <button key={q} onClick={() => void submit(q)}>{q}</button>)}
         </div>
-
-        <form onSubmit={submit} className="grid gap-2 border-t border-line p-4">
-          <div className="flex items-end gap-2">
-            <textarea
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
-                  e.preventDefault()
-                  void send(draft)
-                }
-              }}
-              rows={2}
-              maxLength={2000}
-              aria-label={t('Your message', 'رسالتك')}
-              placeholder={t('e.g. an episode about sport and mental health', 'مثلًا: حلقة عن الرياضة والصحة النفسية')}
-              className="min-h-11 flex-1 resize-none rounded-sm border border-line bg-canvas px-3 py-2 text-body"
-            />
-            <Button type="submit" aria-label={t('Send', 'أرسل')} disabled={!draft.trim() || status === 'thinking'}>
-              <Send aria-hidden="true" className="rtl:-scale-x-100" />
-            </Button>
-          </div>
-          <p className="flex flex-wrap items-center justify-between gap-2 text-caption text-ink-muted">
-            <span>{t('Suggestions are a starting point. Review them before you rely on them.', 'الاقتراحات بداية، راجعيها قبل ما تعتمدين عليها.')}</span>
-            <ButtonLink size="sm" variant="ghost" to={paths.studio.section(workspace, 'research') + '?topic=new'}>
-              {t('Search the sources yourself', 'ابحثي في المصادر بنفسك')}
-            </ButtonLink>
-          </p>
-        </form>
+      </div>}
+      {messages.map((m, i) => m.role === 'user'
+        ? <p key={i} className="mf-question" dir="auto">{m.text}</p>
+        : <article key={i} dir="auto">
+          {m.status === 'partial' && <small className="text-ink-muted">{t('Partial answer', 'إجابة جزئية')}</small>}
+          <Markdown skipHtml components={{
+            img: () => null,
+            a: ({ href, children }) => href && /^https?:\/\//i.test(href)
+              ? <a href={href} target="_blank" rel="noopener noreferrer">{children}</a> : <>{children}</>,
+          }}>{m.text}</Markdown>
+          {!!m.sources?.length && <Sources items={m.sources} label={t('Sources','المصادر')} />}
+        </article>)}
+      {busy && <p role="status" className="flex items-center gap-3"><span className="mf-orb" />{t('Thinking…','لحظة، أفكّر…')}</p>}
+       {error && <p role="alert">{error}{' '}
+        <button className="underline" onClick={() => void submit(messages.at(-1)?.text ?? '')}>
+          {t('Retry','إعادة المحاولة')}
+        </button>
+      </p>}
+    </div>
+    <footer className="p-4 border-t border-line">
+      <form className="flex items-end gap-2" onSubmit={e => { e.preventDefault(); void submit(draft) }}>
+        <textarea ref={input} rows={2} dir="auto" aria-label={t('Your message','رسالتك')} maxLength={3000}
+          placeholder={t('Ask Muftaraq…','اسألي مُفترق…')} value={draft} readOnly={busy}
+          onChange={e => setDraft(e.target.value)} onKeyDown={e => {
+            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault()
+              void submit(draft)
+            }
+          }} />
+        <button type="submit" disabled={busy || !draft.trim()} aria-label={t('Send','إرسال')}><ArrowUp /></button>
+      </form>
+      <div className="flex flex-wrap justify-between gap-1 mt-3 text-xs text-ink-muted">
+        <span>{t('Demo archive, guests and metrics','الأرشيف والضيوف والأرقام الداخلية تجريبية')}</span>
+        <Link onClick={hide} to={paths.studio.section(workspace, 'research') + '?topic=new'}>
+          {t('Search the sources yourself', 'ابحثي في المصادر بنفسك')}
+        </Link>
       </div>
-    </dialog>
-  )
+    </footer>
+  </aside>
 }

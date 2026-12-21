@@ -1,3 +1,4 @@
+import { MuftaraqAIChat } from '@/features/studio/ai/MuftaraqAIChat'
 import { useCallback, useEffect, useState } from 'react'
 import { audioEngine } from '@/features/player/audioEngine'
 import { Link, Outlet } from 'react-router'
@@ -157,6 +158,7 @@ export function StudioShell() {
           />
         )}
       </main>
+      {workspace && <MuftaraqAIChat key={workspaceId} workspace={workspaceId} />}
     </div>
   )
 }

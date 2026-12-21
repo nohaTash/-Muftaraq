@@ -36,3 +36,5 @@ knowledge/compare/
 
 # Hanouf delivery and local approval records are server-side only.
 /.muftaraq-private/
+
+/.venv-ai/
