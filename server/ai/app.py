@@ -1,97 +1,90 @@
-"""Local-only, demo-workspace adapter for the existing Studio AI chat."""
-from contextlib import asynccontextmanager
-from pathlib import Path
-from threading import Lock
-from uuid import uuid4
-import os
+"""Single-process adapter for the local MUFTARAQ Agent."""
+import hmac
 import logging
-from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel, Field
+import os
+import threading
+from pathlib import Path
 from typing import Literal
+from uuid import UUID
+
 from dotenv import load_dotenv
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
+import uvicorn
 
-HERE = Path(__file__).resolve().parent
-load_dotenv(HERE.parents[1] / ".env", override=False)
-log = logging.getLogger(__name__)
-ENGINE = {}
-lock = Lock()
+load_dotenv(Path(__file__).resolve().parents[2] / ".env")
+logging.disable(logging.WARNING)
+import agent
 
-def load_engine():
-    # Notebook cells intentionally share one namespace. Execute once per process.
-    ns = {"__name__": "muftaraq_runtime", "__file__": str(HERE / "app.py")}
-    for name in ("MUFTARAQ_CELL1_SQLITE.py", "MUFTARAQ_CELL2_SQLITE.py",
-                 "MUFTARAQ_CELL3_RAG.py", "MUFTARAQ_CELL4_FINAL.py"):
-        path = HERE / name
-        exec(compile(path.read_text(encoding="utf-8"), str(path), "exec"), ns, ns)
-    return ns
+token = os.getenv("MUFTARAQ_SERVICE_TOKEN", "")
+if os.getenv("MUFTARAQ_PRODUCTION") == "1" and len(token) < 32:
+    raise RuntimeError("Service token required")
+agent.get_embedder()
+lock = threading.Lock()
+app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 
-@asynccontextmanager
-async def lifespan(app):
-    ENGINE.update(load_engine())
-    yield
-    ENGINE.clear()
 
-app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+class Question(BaseModel):
+    role: Literal["user"]
+    text: str = Field(min_length=1, max_length=3000)
 
-class Message(BaseModel):
-    role: Literal["user", "assistant"]
-    text: str = Field(min_length=1, max_length=16000)
 
-class ChatRequest(BaseModel):
+class Chat(BaseModel):
     ping: bool = False
-    workspace: str = "WS-DEMO"
-    locale: Literal["ar", "en"] = "ar"
-    messages: list[Message] = Field(default_factory=list, max_length=100)
+    workspace: str = Field(default="", max_length=100)
+    sessionId: UUID | None = None
+    messages: list[Question] = Field(default_factory=list, max_length=1)
 
-@app.get("/health")
-def health():
-    return {"ready": bool(ENGINE.get("LLM_CLIENT")), "workspace": "WS-DEMO",
-            "vectors": ENGINE.get("VECTOR_COUNT", 0),
-            "research": bool(ENGINE.get("OPENALEX_API_KEY")),
-            "web": bool(ENGINE.get("TAVILY_API_KEY"))}
+
+@app.middleware("http")
+async def protect(request: Request, call_next):
+    if token and not hmac.compare_digest(request.headers.get("authorization", ""), "Bearer " + token):
+        return JSONResponse({}, status_code=403)
+    if request.headers.get("content-type","").split(";")[0] != "application/json":
+        return JSONResponse({}, status_code=415)
+    try:
+        response = await call_next(request)
+    except Exception:
+        return JSONResponse({}, status_code=502)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
 
 @app.post("/api/muftaraq-ai")
-def chat(body: ChatRequest):
-    if not ENGINE.get("LLM_CLIENT"):
-        raise HTTPException(503, "AI is not configured")
-    if body.ping:
+def chat(data: Chat):
+    if not agent.LLM_CLIENT:
+        raise HTTPException(503)
+    if data.ping:
         return {"ready": True}
-    if body.workspace != "WS-DEMO":
-        raise HTTPException(403, "AI demo data is only available in WS-DEMO")
-    if not body.messages or body.messages[-1].role != "user":
-        raise HTTPException(422, "Last message must be a user message")
-    question = body.messages[-1].text.strip()
-    if not question or len(question) > 2000:
-        raise HTTPException(422, "Question must contain 1–2000 characters")
-    # Stateless browser history: isolate each request, pass only one bounded prior turn.
-    # Neither browser-supplied context counts nor client identity override server data.
-    sid = uuid4().hex
-    with lock:
-        try:
-            history = body.messages[:-1]
-            if history:
-                previous_user = next((m.text for m in reversed(history) if m.role == "user"), "")
-                previous_answer = next((m.text for m in reversed(history) if m.role == "assistant"), "")
-                redact = ENGINE["memory_text"]
-                ENGINE["_AGENT_MEMORY"][sid] = {
-                    "last_question": redact(previous_user, 200),
-                    "last_focus": "",
-                    "last_answer": redact(previous_answer, 400),
-                }
-            result = ENGINE["main"](question, session_id=sid, allow_external=True,
-                                    include_sources=True, web_policy="as_needed")
-            if result.get("status") in {"configuration_error", "router_error", "generation_error"}:
-                raise HTTPException(503, "AI provider temporarily unavailable")
-            return {"text": result["answer"], "status": result.get("status")}
-        except HTTPException:
-            raise
-        except Exception:
-            log.error("AI request failed")
-            raise HTTPException(503, "AI temporarily unavailable") from None
-        finally:
-            ENGINE["reset_conversation_state"](sid)
-            ENGINE["API_USAGE"].clear()
+    if not data.workspace or not data.sessionId or not data.messages or not data.messages[0].text.strip():
+        raise HTTPException(400)
+    # The notebook owns global usage counters and a bounded LRU of session summaries.
+    if not lock.acquire(timeout=15):
+        raise HTTPException(429)
+    try:
+        result = agent.main(data.messages[0].text, session_id=f"{data.workspace}:{data.sessionId}",
+                            include_sources=False)
+        trace = result["trace"]
+        for step in trace:
+            print(step["tool"], step["status"], step.get("error",""), step.get("http_status",""))
+        if result["status"].endswith("_error") or not result["answer"].strip():
+            last = trace[-1] if trace else {}
+            raise HTTPException(429 if last.get("http_status")==429 else
+                                504 if "Timeout" in last.get("error","") else 502)
+        reply = JSONResponse({"text": result["answer"], "sources": result["sources"],
+                              "status": result["status"],
+                              "tools": [{"tool": t["tool"], "status": t["status"]} for t in trace]})
+        if any(k and k.encode() in reply.body for k in
+               (agent.OPENAI_API_KEY, agent.TAVILY_API_KEY, agent.OPENALEX_API_KEY, token)):
+            raise HTTPException(502)
+        return reply
+    finally:
+        agent.API_USAGE.clear()
+        lock.release()
+
 
 if __name__ == "__main__":
-    import uvicorn
-    uvicorn.run(app, host="127.0.0.1", port=8765)
+    print("Agent ready")
+    uvicorn.run(app, host="0.0.0.0" if os.getenv("MUFTARAQ_PRODUCTION")=="1" else "127.0.0.1",
+                port=8765, access_log=False, log_level="error")
